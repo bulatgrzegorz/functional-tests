@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 330" role="img" aria-labelledby="t d">
+<title id="t">The order system</title><desc id="d">An isometric drawing of the Orders API connected to inventory, PostgreSQL and Kafka. The API checks inventory, writes to PostgreSQL, then publishes to Kafka.</desc>
+<defs>
+ <pattern id="grid" width="40" height="23" patternUnits="userSpaceOnUse"><path d="m0 0 40 23m0-23L0 23" fill="none" stroke="#c6dacb" opacity=".16" stroke-width=".9"/></pattern>
+ <pattern id="h" width="5" height="6" patternUnits="userSpaceOnUse"><path d="M1 0v6" stroke="#312923" stroke-width=".75" opacity=".52"/></pattern>
+ <pattern id="sh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0v5" stroke="#413b31" opacity=".25" stroke-width="2"/></pattern>
+ <path id="route" d="M148 199l69-40 70 40 89-52m-89 52 57 33m-127-73-32-18 85-50"/>
+ <path id="face" d="m55 150 83 48v62l-83-48z"/>
+ <g id="deck" stroke="#3e3a30" stroke-width="1.7" stroke-linejoin="round"><path d="m0 0 57-33 60 34-57 33z" fill="#d6e5d9"/><path d="m0 0 60 34v12L0 12z" fill="#92afa0"/><path d="m60 34 57-33v12l-57 33z" fill="#aec7b8"/><path d="m0 0 60 34v12L0 12z" fill="url(#h)"/></g>
+</defs>
+
+<rect width="570" height="330" fill="url(#grid)"/>
+<use href="#route" fill="none" stroke="#102820" stroke-width="8"/><use href="#route" fill="none" stroke="#77978a" stroke-width="4"/><use href="#route" fill="none" stroke="#f6c18a" stroke-width="3" stroke-dasharray="5 7"/>
+<g stroke="#37342b" stroke-width="1.7" stroke-linejoin="round">
+<!-- A stack of inventory records -->
+<g transform="translate(224 70)"><use href="#deck" y="18"/><use href="#deck" y="6"/><use href="#deck" y="-6"/><path d="m22-5 36-21 33 19-36 21z" fill="#87aa99"/><path d="m39-7 18-10m-10 15 18-10" fill="none"/></g>
+<!-- Orders API -->
+<path d="m55 150 77-44 83 48-77 44z" fill="#ffbe8d"/><use href="#face" fill="#ce764c"/><use href="#face" fill="url(#h)"/><path d="m138 198 77-44v62l-77 44z" fill="#ec9767"/>
+<path d="m63 146 69-40 73 42-69 40z" fill="#ffc194"/>
+<path d="m79 148 51-30 56 32-51 30z" fill="#ffd1ac"/>
+<path d="m101 148 18-10m-10 15 18-10m-10 14 18-10m-10 15 18-10" stroke-width="2.5"/>
+<path d="m150 205 48-28v6l-48 28z" fill="#523e30"/><circle cx="153" cy="222" r="2.5" fill="#f8eac8"/>
+<!-- Kafka, three log segments -->
+<g transform="translate(365 111)"><use href="#deck" y="12"/><use href="#deck"/><use href="#deck" y="-12"/><path d="m25-12 28-16m-19 22 28-16m-19 21 28-16" stroke-width="2.1"/></g>
+<!-- PostgreSQL -->
+<g transform="translate(338 222)"><ellipse cy="43" rx="43" ry="22" fill="url(#sh)" stroke="none"/><path d="M-42-5v43c0 29 84 29 84 0V-5z" fill="#aac7b7"/><path d="M-42-5v43c0 14 18 21 36 22V15z" fill="url(#h)" stroke="none"/><path d="M-42 10c0 29 84 29 84 0m-84 14c0 29 84 29 84 0" fill="none"/><ellipse cy="-5" rx="42" ry="21" fill="#d8e9dc"/><ellipse cy="-5" rx="28" ry="12" fill="none" stroke="#999b81"/></g>
+</g>
+<g fill="none" stroke="#c0cebf" stroke-width="1.4"><path d="M103 239v26l-20 12m239-212 21-17h10m107 95 22 12h29m-140 103 18 13h58"/></g>
+<g fill="#f4f7ed" font-family="system-ui,sans-serif" font-size="21" font-weight="600">
+  <text x="27" y="303">Orders API</text><text x="358" y="47">Inventory</text>
+  <text x="477" y="180">Kafka</text><text x="385" y="301">PostgreSQL</text>
+</g>
+</svg>
