@@ -344,10 +344,10 @@ public async Task Should_PublishKafkaMessage_When_OrderIsCreated()
   };
   const code = byId('story-code');
   const typing = byId('typing');
-  const refactor = byId('refactor');
+  const note = byId('refactor-note');
   const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   let refactored = false;
-  let frame;
+  let frame, timer;
 
   // Enough C# highlighting for these snippets: comments, strings, keywords, calls, then types.
   for (const step of Object.values(steps)) {
@@ -384,13 +384,21 @@ public async Task Should_PublishKafkaMessage_When_OrderIsCreated()
     const verdict = byId('story-verdict');
     verdict.textContent = refactored ? step.breaks : step.passes;
     verdict.className = 'verdict-line ' + (refactored && !step.good ? 'fail' : 'pass');
-    refactor.textContent = refactored ? 'Undo refactor' : 'Refactor the API';
-    byId('refactor-note').textContent = refactored ? 'OrderService → CreateOrderHandler, IOrderRepository → IOrderStore. Same HTTP contract, same event.' :
-      'Rename two internal types. The API’s behavior stays the same.';
+    note.classList.toggle('landed', refactored);
+    note.innerHTML = refactored ? '<b>Refactor</b>OrderService → CreateOrderHandler, IOrderRepository → IOrderStore. Same HTTP contract, same event.' :
+      'Next: a refactor renames two of the API’s internal types. Its behavior stays the same.';
+  }
+
+  // A pause after the last line, then the same refactor lands on every kind of test.
+  function written() {
+    render(Infinity);
+    timer = setTimeout(() => { refactored = true; status(); render(Infinity); }, 1800);
   }
 
   function show(animate = true) {
     cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    refactored = false;
     const step = steps[selection('story')];
     byId('story-file').textContent = step.file;
     byId('story-reality').replaceChildren(...step.real.map(([name, value, real]) => {
@@ -406,24 +414,25 @@ public async Task Should_PublishKafkaMessage_When_OrderIsCreated()
       return item;
     }));
     status();
-    if (!animate || !typing.checked || reducedMotion.matches) return render(Infinity);
+    if (!animate) return render(Infinity);
+    if (!typing.checked || reducedMotion.matches) return written();
     byId('story-facts').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 320);
     let shown = 0;
     const type = () => {
       render(shown += 4);
       if (shown < step.code.length) frame = requestAnimationFrame(type);
+      else written();
     };
     type();
   }
 
-  refactor.onclick = () => {
-    cancelAnimationFrame(frame);
-    refactored = !refactored;
-    status();
-    render(Infinity);
-  };
   document.querySelectorAll('[name="story"]').forEach(input => input.onchange = show);
-  typing.onchange = () => { cancelAnimationFrame(frame); render(Infinity); };
+  typing.onchange = () => {
+    if (refactored) return;
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    written();
+  };
   // Type the first test when the window scrolls into view, not while the hero is on screen.
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) return;

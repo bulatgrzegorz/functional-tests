@@ -14,7 +14,7 @@
   <header>
     <div class="shell bar">
       <a class="brand" href="#top"><svg aria-hidden="true" viewBox="0 0 30 30"><path d="m3 10 12-7 12 7-12 7zm0 5 12 7 12-7M3 20l12 7 12-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>Functional Tests</a>
-      <nav aria-label="Main"><a href="#locally">Run locally</a><a class="repo" href="https://github.com/bulatgrzegorz/functional-tests">GitHub</a></nav>
+      <nav aria-label="Main"><a class="repo" href="https://github.com/bulatgrzegorz/functional-tests">GitHub</a></nav>
     </div>
   </header>
   <main>
@@ -47,6 +47,7 @@
           <div class="editor">
             <div class="editor-tab"><span class="lang">C#</span><span id="story-file"></span></div>
             <pre><code id="story-code"></code></pre>
+            <p class="refactor-line" id="refactor-note"></p>
             <p class="verdict-line" id="story-verdict" role="status"></p>
           </div>
           <div class="story-facts" id="story-facts">
@@ -58,8 +59,6 @@
         </div>
         <div class="window-foot">
           <label class="check"><input type="checkbox" id="typing" checked>Typing animation</label>
-          <button id="refactor">Refactor the API</button>
-          <p id="refactor-note"></p>
         </div>
       </div>
       <p class="story-source">The unit and integration tests show the typical shape of such tests and are not from this repository. The functional test is <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/OrderTests.cs">Tests/OrderTests.cs</a>.</p>
@@ -381,24 +380,25 @@
             <p class="answer"><strong>Our answer</strong>Every test is one trace in the Aspire dashboard: its API calls with their bodies, then the stub, the SQL and the publish. The test has no tracing code.</p>
           </div>
           <div class="support">
-            <h3>The test, trimmed</h3>
-<pre class="code" id="trace-code"><code><span>using var kafka = App.KafkaClient("orders-topic");
-var sku = IdGenerator.GetStringId();</span><span data-line="setup">await App.InventoryStub.SetupInventory(
-  sku, new InventoryResponse(100));</span><span data-line="post">var response = await client.PostOrder(sku, 25);</span><span data-line="status">await Assert.That(response.StatusCode)
-  .IsEqualTo(HttpStatusCode.OK);</span><span data-line="consume">var hasMessage = kafka.ConsumeForCurrentTrace(
-  TimeSpan.FromSeconds(10), out var receivedMessage);</span><span data-line="assert">await Assert.That(receivedMessage.Sku).IsEqualTo(sku);</span></code></pre>
-            <details><summary>What the dashboard keeps</summary>
-              <p>Traces stay between runs, because the dashboard container is reused. Request and response bodies of text and JSON calls are on the spans, cut at 16 KB; <code>TraceBodies: false</code> leaves them out.</p>
-              <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/OrderTests.cs">Read the full test</a>
-            </details>
+            <h3>What the dashboard keeps</h3>
+            <p>Traces stay between runs, because the dashboard container is reused. Request and response bodies of text and JSON calls are on the spans, cut at 16 KB; <code>TraceBodies: false</code> leaves them out.</p>
+            <p><a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/OrderTests.cs">Read the full test</a></p>
           </div>
         </div>
-        <div class="order-lab">
+        <div class="order-lab trace-lab">
           <div class="plate"><span>Trace view · simplified</span><code>localhost:18888</code></div>
           <div class="order-controls"><fieldset class="modes"><legend>Test run</legend>
             <label><input type="radio" name="outcome" value="pass" checked>Passing</label><label><input type="radio" name="outcome" value="fail">Stub missing</label>
           </fieldset></div>
-          <ol class="waterfall" id="waterfall" aria-label="Spans of the test’s trace"></ol>
+          <div class="trace-body">
+            <div><h3>The test, trimmed</h3>
+<pre class="code" id="trace-code"><code><span>using var kafka = App.KafkaClient("orders-topic");
+var sku = IdGenerator.GetStringId();</span><span data-line="setup">await App.InventoryStub.SetupInventory(
+  sku, new InventoryResponse(100));</span><span data-line="post">var response = await client.PostOrder(sku, 25);</span><span data-line="status">await Assert.That(response.StatusCode)
+  .IsEqualTo(HttpStatusCode.OK);</span><span data-line="consume">var hasMessage = kafka.ConsumeForCurrentTrace(
+  TimeSpan.FromSeconds(10), out var receivedMessage);</span><span data-line="assert">await Assert.That(receivedMessage.Sku).IsEqualTo(sku);</span></code></pre></div>
+            <div><h3>Its trace</h3><ol class="waterfall" id="waterfall" aria-label="Spans of the test’s trace"></ol></div>
+          </div>
           <div class="order-caption">
             <div class="readout" role="status"><strong id="span-status">Ready to run</strong><p id="span-note"></p></div>
             <div class="actions"><button class="primary" id="trace-run">Run test</button><button id="trace-run-step">Step</button></div>
