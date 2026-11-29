@@ -120,71 +120,76 @@
             <p class="eyebrow">Problem 1 · Mocks pretend</p>
             <h2>Where does the<br> <em>order stop?</em></h2>
             <p>A test with mocked dependencies checks that your code made the calls, not that the calls work. Column limits, serializers and broker settings first meet your code after deployment.</p>
-            <p class="answer"><strong>Our answer</strong>Run the real PostgreSQL and Kafka. Fake only the third party you don’t own, over real HTTP with WireMock. Try the 51-character SKU in both setups.</p>
+            <p class="answer"><strong>Our answer</strong>Run the real PostgreSQL and Kafka. Fake only the third party you don’t own, over real HTTP with WireMock. Below, one 51-character SKU runs through both setups at once.</p>
           </div>
           <div class="support">
-            <h3>Execution order</h3>
-            <ol class="sequence" id="order-sequence">
-              <li data-key="send">Send the order</li><li data-key="stock">Check inventory</li>
-              <li data-key="insert">Write the row</li><li data-key="publish">Publish the event</li>
-              <li data-key="reply">Return to the test</li><li data-key="read">Check the Kafka record</li>
-            </ol>
-            <details><summary>Where the examples come from</summary>
-              <p>The suite covers an accepted order and a rejection for insufficient stock. The long SKU illustrates the table’s <code>VARCHAR(50)</code> constraint. The mock comparison uses a database double that accepts any length.</p>
+            <details><summary>Where the example comes from</summary>
+              <p><code>orders.sql</code> creates <code>sku VARCHAR(50)</code>. A real PostgreSQL rejects a 51-character SKU, and the API answers 500. A mocked repository accepts any string, so the mocked test passes. The suite itself covers an accepted order and a rejection for insufficient stock.</p>
               <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/OrderTests.cs">Read the order tests</a> · <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/AppHost/Database/orders.sql">Inspect the schema</a>
             </details>
           </div>
         </div>
-        <div class="order-lab">
-          <div class="plate"><span>Request playback</span><code>POST /api/orders</code></div>
-          <div class="order-controls">
-            <fieldset class="modes"><legend>Test setup</legend>
-              <label><input type="radio" name="deps" value="real" checked>Functional</label>
-              <label><input type="radio" name="deps" value="mock">All mocks</label>
-            </fieldset>
-            <label class="scenario">Order <select name="scenario" id="scenario">
-              <option value="accepted">In stock</option><option value="shortage">Insufficient stock</option><option value="long">51-character SKU</option>
-            </select></label>
-          </div>
-          <svg id="order-map" viewBox="0 0 470 300" role="img" aria-labelledby="map-title map-desc">
-            <title id="map-title">A test calls the Orders API</title>
-            <desc id="map-desc">The API calls inventory, the database and the producer. The HTTP response goes back to the test. On a successful functional test, the test then reads its Kafka record.</desc>
-            <defs>
-              <pattern id="map-grid" width="40" height="23" patternUnits="userSpaceOnUse"><path d="m0 0 40 23m0-23L0 23" fill="none" stroke="#aaa38c" opacity=".25" stroke-width=".7"/></pattern>
-              <pattern id="map-hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0v4" stroke="#44392d" opacity=".4"/></pattern>
-              <g id="map-slab"><path d="m0 0 37-21 39 22-37 21z" fill="#f6f1da"/><path d="m0 0 39 22v10L0 10z" fill="#c8c6ad"/><path d="m39 22 37-21v10L39 32z" fill="#e3dfc5"/></g>
-            </defs>
-            <path d="m10 133 205-118 285 164-172 99z" fill="url(#map-grid)"/>
-            <g class="tracks" fill="none" stroke-linejoin="round">
-              <path data-hop="1" d="M64 237 L104 214 Q110 210 110 204 V161 Q110 156 116 153 L126 147"/>
-              <path data-hop="2" d="M126 147 L174 119 Q180 115 174 111 L161 103 Q155 99 162 95 L226 58"/>
-              <path data-hop="3" d="M126 147 L174 119 Q180 115 186 119 L307 189"/>
-              <path data-hop="4" d="M126 147 L174 119 Q180 115 186 119 L274 170 Q280 174 286 170 L379 116"/>
-              <path data-hop="5" class="consumer-route" d="M66 256 L101 278 Q109 282 117 282 H328 Q336 282 343 277 L423 230 Q429 227 429 220 V152 Q429 146 423 142 L395 125"/>
-              <use id="active-track"/>
-            </g>
-            <g class="machines" stroke="#423e33" stroke-width="1.6" stroke-linejoin="round">
-              <g data-stage="1"><g id="drawing-api">
-                <path d="m52 119 61-35 63 36-61 35z" fill="#f2ac82"/>
-                <path d="m52 119 63 36v49l-63-36z" fill="#ce7953"/><path d="m52 119 63 36v49l-63-36z" fill="url(#map-hatch)"/>
-                <path d="m115 155 61-35v49l-61 35z" fill="#e79468"/>
-                <path d="m73 119 40-23 39 23-40 23z" fill="#f2b995"/><path d="m92 118 15-9m-8 13 15-9m-8 13 15-9" stroke-width="2"/>
-                <path d="m125 161 36-21v5l-36 21z" fill="#584737"/>
-              </g></g>
-              <g data-stage="2" transform="translate(189 52)"><use href="#map-slab" y="8"/><use href="#map-slab"/><path d="m18 0 20-11 19 11-20 11z" fill="#c4c6a7"/></g>
-              <g data-stage="3" transform="translate(307 185)"><g id="drawing-database">
-                <path d="M-31 0v32c0 20 62 20 62 0V0z" fill="#d6d8bb"/><path d="M-31 12c0 20 62 20 62 0m-62 11c0 20 62 20 62 0" fill="none"/>
-                <ellipse rx="31" ry="15" fill="#ededd4"/><ellipse rx="20" ry="8" fill="none" stroke="#9b9c81"/>
-              </g></g>
-              <g data-stage="4" transform="translate(345 99)"><g id="drawing-broker"><use href="#map-slab" y="9"/><use href="#map-slab"/><use href="#map-slab" y="-9"/><path d="m19-9 18-10m-11 14 18-10m-11 14 18-10"/></g></g>
-            </g>
-            <g class="test-terminal"><rect x="12" y="230" width="66" height="32" rx="4"/><text x="45" y="251" text-anchor="middle" class="unit-name">Test</text></g>
-            <g class="map-labels"><text x="16" y="78">Orders API</text><text id="inv-label" x="225" y="24" text-anchor="middle">WireMock</text><text id="db-label" x="301" y="258" text-anchor="middle">PostgreSQL</text><text id="mq-label" x="371" y="58" text-anchor="middle">Kafka</text></g>
-            <g id="order-marker" aria-hidden="true" visibility="hidden"><circle r="10"/><path id="marker-sign" d="M-4 0h8"/></g>
-          </svg>
-          <div class="order-caption">
-            <div class="readout" role="status"><strong id="order-status">Ready to run</strong><p id="order-note">The test will request 25 units. Inventory has 100.</p></div>
-            <div class="actions"><button class="primary" id="run">▶ Run order</button><button id="step">Step</button></div>
+        <div class="order-lab" id="sku-race">
+          <div class="plate"><span>One SKU, two test setups</span><button id="sku-run">▶ Run both</button></div>
+          <p class="sku-input"><code class="sku">WIDGET-PRO-MAX-2026-EU-WAREHOUSE-B-BLUE-XL-EXTRA-0<mark>1</mark></code><small>51 characters for a <code>VARCHAR(50)</code> column</small></p>
+          <div class="race-scroll">
+            <svg id="race-map" viewBox="0 0 720 344" role="img" aria-labelledby="race-title race-desc">
+              <title id="race-title">The same order in a mocked test and a functional test</title>
+              <desc id="race-desc">With mocks, the order passes the inventory, database and Kafka mocks and the test passes, but the order fails in production. In the functional test, PostgreSQL rejects the 51-character SKU, the API answers 500 and the test fails, so the bug never ships.</desc>
+              <defs><g id="drawing-stub"><use href="#map-slab" y="8"/><use href="#map-slab"/><path d="m18 0 20-11 19 11-20 11z" fill="#c4c6a7"/></g></defs>
+              <g class="lane-mock">
+              <text class="lane-title" x="20" y="24">ALL MOCKS</text>
+              <line class="track" x1="60" y1="100" x2="610" y2="100"/>
+              <line class="seg" style="--t:0s" x1="60" y1="100" x2="170" y2="100"/>
+              <line class="seg" style="--t:.95s" x1="170" y1="100" x2="280" y2="100"/>
+              <line class="seg" style="--t:1.9s" x1="280" y1="100" x2="390" y2="100"/>
+              <line class="seg" style="--t:2.85s" x1="390" y1="100" x2="500" y2="100"/>
+              <line class="seg" style="--t:3.8s" x1="500" y1="100" x2="610" y2="100"/>
+              <g><circle class="station" cx="170" cy="100" r="6"/><circle class="station" cx="280" cy="100" r="6"/><circle class="station" cx="390" cy="100" r="6"/><circle class="station" cx="500" cy="100" r="6"/></g>
+              <g class="machines" stroke="#423e33" stroke-width="1.6" stroke-linejoin="round"><use href="#drawing-api" transform="translate(124.4 9.4) scale(.4)"/>
+              <rect class="mock-frame" x="248" y="39" width="64" height="52" rx="8"/><rect class="mock-frame" x="358" y="39" width="64" height="52" rx="8"/><rect class="mock-frame" x="468" y="39" width="64" height="52" rx="8"/>
+              <g class="ghost"><use href="#drawing-stub" transform="translate(255.3 60.8) scale(.65)"/><use href="#drawing-database" transform="translate(390 54.2) scale(.8)"/><use href="#drawing-broker" transform="translate(475.3 63.4) scale(.65)"/></g>
+              </g>
+              <text class="station-label" x="170" y="129">Orders API</text>
+              <text class="station-label" x="280" y="129">Inventory mock</text>
+              <text class="station-label" x="390" y="129">Database mock</text>
+              <text class="station-label" x="500" y="129">Kafka mock</text>
+              <g class="token"><circle cx="60" cy="100" r="7"/></g>
+              <g class="test-terminal"><rect x="26" y="83" width="68" height="34" rx="4"/><text x="60" y="105" text-anchor="middle" class="unit-name">Test</text></g>
+              <g class="pop" style="--t:.6s"><circle class="hit" cx="170" cy="100" r="10"/><path class="tick" d="M166 100l3 3 5-6"/></g>
+              <g class="pop" style="--t:1.55s"><circle class="hit" cx="280" cy="100" r="10"/><path class="tick" d="M276 100l3 3 5-6"/></g>
+              <g class="pop" style="--t:2.5s"><circle class="hit" cx="390" cy="100" r="10"/><path class="tick" d="M386 100l3 3 5-6"/></g>
+              <g class="pop" style="--t:3.45s"><circle class="hit" cx="500" cy="100" r="10"/><path class="tick" d="M496 100l3 3 5-6"/></g>
+              <g class="pop" style="--t:4.4s"><rect class="pill pass" x="610" y="83" width="100" height="34" rx="17"/><text class="pill-text" x="660" y="105">✓ PASS · 200</text></g>
+              <g class="pop" style="--t:5.2s"><text class="prod-note bad" x="660" y="136">✕ fails in prod</text></g>
+              </g>
+              <line class="lane-rule" x1="20" y1="160" x2="700" y2="160"/>
+              <g class="lane-real">
+              <text class="lane-title" x="20" y="186">FUNCTIONAL</text>
+              <line class="track" x1="60" y1="262" x2="610" y2="262"/>
+              <line class="seg" style="--t:0s" x1="60" y1="262" x2="170" y2="262"/>
+              <line class="seg" style="--t:.95s" x1="170" y1="262" x2="280" y2="262"/>
+              <line class="seg" style="--t:1.9s" x1="280" y1="262" x2="390" y2="262"/>
+              <line class="seg err" style="--t:2.7s" x1="390" y1="262" x2="500" y2="262"/>
+              <line class="seg err" style="--t:2.95s" x1="500" y1="262" x2="610" y2="262"/>
+              <g><circle class="station" cx="170" cy="262" r="6"/><circle class="station" cx="280" cy="262" r="6"/><circle class="station" cx="390" cy="262" r="6"/><circle class="station" cx="500" cy="262" r="6"/></g>
+              <g class="machines" stroke="#423e33" stroke-width="1.6" stroke-linejoin="round"><use href="#drawing-api" transform="translate(124.4 171.4) scale(.4)"/>
+              <use href="#drawing-stub" transform="translate(255.3 222.8) scale(.65)"/><g class="jolt" style="--t:2.5s"><use href="#drawing-database" transform="translate(390 216.2) scale(.8)"/></g><g class="dim" style="--t:2.6s"><use href="#drawing-broker" transform="translate(475.3 225.4) scale(.65)"/></g>
+              </g>
+              <text class="station-label" x="170" y="291">Orders API</text>
+              <text class="station-label" x="280" y="291">WireMock</text>
+              <text class="station-label" x="390" y="291">PostgreSQL</text>
+              <text class="station-label dim" style="--t:2.6s" x="500" y="291">Kafka</text>
+              <g class="token fails"><circle cx="60" cy="262" r="7"/></g>
+              <g class="test-terminal"><rect x="26" y="245" width="68" height="34" rx="4"/><text x="60" y="267" text-anchor="middle" class="unit-name">Test</text></g>
+              <g class="pop" style="--t:.6s"><circle class="hit" cx="170" cy="262" r="10"/><path class="tick" d="M166 262l3 3 5-6"/></g>
+              <g class="pop" style="--t:1.55s"><circle class="hit" cx="280" cy="262" r="10"/><path class="tick" d="M276 262l3 3 5-6"/></g>
+              <g class="pop" style="--t:2.5s"><circle class="hit bad" cx="390" cy="262" r="10"/><path class="tick" d="M386.5 258.5l7 7m0-7-7 7"/></g>
+              <g class="pop" style="--t:2.75s"><path class="bubble" d="M222 306H382l8-8 8 8H558a6 6 0 0 1 6 6V326a6 6 0 0 1-6 6H222a6 6 0 0 1-6-6V312a6 6 0 0 1 6-6z"/><text class="bubble-text" x="390" y="323">value too long for type character varying(50)</text></g>
+              <g class="pop" style="--t:3.25s"><rect class="pill fail" x="610" y="245" width="100" height="34" rx="17"/><text class="pill-text" x="660" y="267">✕ FAIL · 500</text></g>
+              <g class="pop" style="--t:5.2s"><text class="prod-note good" x="660" y="298">✓ never ships</text></g>
+              </g>
+            </svg>
           </div>
         </div>
       </section>
@@ -220,6 +225,21 @@
             <title id="parallel-title">From each test to Kafka and back</title>
             <desc id="parallel-desc">The tests call one API. It writes to PostgreSQL and publishes to Kafka. Dashed paths return Kafka records to the tests where they are checked.</desc>
             <defs>
+              <pattern id="map-grid" width="40" height="23" patternUnits="userSpaceOnUse"><path d="m0 0 40 23m0-23L0 23" fill="none" stroke="#aaa38c" opacity=".25" stroke-width=".7"/></pattern>
+              <pattern id="map-hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0v4" stroke="#44392d" opacity=".4"/></pattern>
+              <g id="map-slab"><path d="m0 0 37-21 39 22-37 21z" fill="#f6f1da"/><path d="m0 0 39 22v10L0 10z" fill="#c8c6ad"/><path d="m39 22 37-21v10L39 32z" fill="#e3dfc5"/></g>
+              <g id="drawing-api">
+                <path d="m52 119 61-35 63 36-61 35z" fill="#f2ac82"/>
+                <path d="m52 119 63 36v49l-63-36z" fill="#ce7953"/><path d="m52 119 63 36v49l-63-36z" fill="url(#map-hatch)"/>
+                <path d="m115 155 61-35v49l-61 35z" fill="#e79468"/>
+                <path d="m73 119 40-23 39 23-40 23z" fill="#f2b995"/><path d="m92 118 15-9m-8 13 15-9m-8 13 15-9" stroke-width="2"/>
+                <path d="m125 161 36-21v5l-36 21z" fill="#584737"/>
+              </g>
+              <g id="drawing-database">
+                <path d="M-31 0v32c0 20 62 20 62 0V0z" fill="#d6d8bb"/><path d="M-31 12c0 20 62 20 62 0m-62 11c0 20 62 20 62 0" fill="none"/>
+                <ellipse rx="31" ry="15" fill="#ededd4"/><ellipse rx="20" ry="8" fill="none" stroke="#9b9c81"/>
+              </g>
+              <g id="drawing-broker"><use href="#map-slab" y="9"/><use href="#map-slab"/><use href="#map-slab" y="-9"/><path d="m19-9 18-10m-11 14 18-10m-11 14 18-10"/></g>
               <marker id="wire-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="m1 1 5 3-5 3" fill="none" stroke="#716e60" stroke-width="1.5"/></marker>
             </defs>
             <path d="m23 148 158-92 246 142-171 99z" fill="url(#map-grid)"/>
