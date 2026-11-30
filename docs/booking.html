@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Functional tests added to booking-microservices, a four-service .NET repo with green CI, found four bugs on their first runs. What each bug was, and why the repo's 41 tests couldn't see it.">
+<title>Booking case study · Functional Tests</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='m3 10 12-7 12 7-12 7zm0 5 12 7 12-7M3 20l12 7 12-7' fill='none' stroke='%23a54924' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="./style.css">
+<style>
+  .hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 25px; font-size: .94rem; font-weight: 600; }
+  .hero .intro .primary { margin-top: 0; }
+  .system svg { display: block; width: 100%; height: auto; }
+  .system text { fill: #f4f2e7; font-family: Inter, Arial, sans-serif; }
+  .system .sys-name { font-size: 15px; font-weight: 600; }
+  .system .sys-sub { fill: #a9bdb3; font-size: 11px; }
+  .system .sys-edge { fill: #8fd3c1; font: 11px var(--mono); }
+  .system .sys-box rect { fill: #224a3d; stroke: #6fa894; stroke-width: 1.4; }
+  .system .sys-line { fill: none; stroke: #8fd3c1; stroke-width: 1.5; }
+  .system .sys-tag { fill: var(--dark); }
+  .system .sys-bus { fill: #2d5446; stroke: #f6c18a; stroke-width: 1.4; }
+
+  .section { padding-block: clamp(44px, 5vw, 76px); border-top: 1px solid var(--rule); }
+  .section > h2 { max-width: 16ch; }
+  .section > p { max-width: 64ch; color: var(--muted); font-size: 1.04rem; line-height: 1.57; }
+  .runs { list-style: none; padding: 0; margin: 28px 0 0; border-bottom: 1px solid var(--rule); }
+  .runs li { display: grid; grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 2fr); gap: 10px 26px; align-items: center; padding: 15px 0; border-top: 1px solid var(--rule); }
+  .runs a { font-weight: 600; }
+  .runs small { display: block; margin-top: 2px; color: var(--muted); font: .74rem var(--mono); }
+  .runs p { color: var(--muted); line-height: 1.5; font-size: .95rem; }
+  .dots { display: flex; gap: 5px; align-items: center; font: 600 .8rem var(--mono); color: var(--muted); }
+  .dots i { width: 14px; height: 14px; border-radius: 3px; background: var(--rust); }
+  .dots i.ok { background: var(--teal); }
+  .dots b { margin-left: 6px; color: var(--ink); }
+
+  .modes-table, .visible { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .modes-table th, .modes-table td, .visible th, .visible td { padding: 11px 12px 11px 0; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; line-height: 1.45; }
+  .modes-table thead th, .visible thead th { border-top: 0; color: var(--muted); font: 600 .72rem/1.4 var(--mono); letter-spacing: .075em; text-transform: uppercase; }
+  .modes-table td:last-child { white-space: nowrap; font-family: var(--mono); font-size: .85rem; }
+  .table-scroll { overflow-x: auto; margin-top: 22px; }
+
+  .bug .order-lab .plate + .code, .bug .order-lab .plate + pre { margin: 0; border-radius: 0; }
+  .bug .code { font-size: .74rem; }
+  .bug .code span { white-space: pre; }
+  .bug .code .note { color: #9fb7ab; }
+  .lab-text { padding: 14px 18px 16px; font-size: .92rem; line-height: 1.5; color: var(--muted); border-top: 1px solid var(--rule); background: #fbfcf7; }
+  .lab-text strong { color: var(--ink); }
+  .support .links { margin-top: 12px; font-size: .94rem; line-height: 1.7; }
+  .chapter .answer { margin-top: 18px; }
+  .heading code, .support code, .also code, .runs code { overflow-wrap: anywhere; } /* long identifiers wrap on phones */
+
+  .dg-wrap { overflow-x: auto; background: #fbfcf7; border-bottom: 1px solid var(--rule); }
+  .dg { display: block; width: 100%; height: auto; min-width: 560px; }
+  .dg text { font-family: Inter, Arial, sans-serif; font-size: 12px; fill: var(--ink); }
+  .dg .b { font-weight: 650; }
+  .dg .m { font-family: var(--mono); font-size: 11px; }
+  .dg .t { font: 600 10.5px var(--mono); letter-spacing: .06em; fill: var(--muted); }
+  .dg .s { font-size: 11px; fill: var(--muted); }
+  .dg .bad { fill: var(--rust); }
+  .dg .good { fill: var(--teal); }
+  .dg .c { text-anchor: middle; }
+  .dg .e { text-anchor: end; }
+  .dg .box { fill: #fff; stroke: #b9c3b6; stroke-width: 1.2; }
+  .dg .box-bad { fill: #f8ebe4; stroke: var(--rust); stroke-width: 1.2; }
+  .dg .box-good { fill: #e6f0eb; stroke: var(--teal); stroke-width: 1.2; }
+  .dg .box-skip { fill: none; stroke: #b9c3b6; stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .dg .box-bus { fill: #fdf3e6; stroke: #c4874a; stroke-width: 1.2; }
+  .dg .ln { fill: none; stroke: #7d8a80; stroke-width: 1.5; }
+  .dg .ln-bad { fill: none; stroke: var(--rust); stroke-width: 1.5; }
+  .dg .ln-good { fill: none; stroke: var(--teal); stroke-width: 1.5; }
+  .dg .ln-skip { fill: none; stroke: #b9c3b6; stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .dg .dot-good { fill: var(--teal); }
+  .dg .dot-bad { fill: var(--rust); }
+  .dg .dot-skip { fill: #fbfcf7; stroke: #a7b1a5; stroke-width: 1.4; stroke-dasharray: 3 2; }
+  .dg .glyph { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; }
+  .also { columns: 2 320px; column-gap: 40px; margin-top: 22px; padding: 0; list-style: none; }
+  .also li { break-inside: avoid; padding: 12px 0; border-top: 1px solid var(--rule); color: var(--muted); line-height: 1.5; }
+  .also strong { color: var(--ink); }
+  .terminal code { display: block; white-space: pre-wrap; }
+
+  @media (max-width: 700px) {
+    .runs li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .hero-art { order: 2; }
+  }
+</style>
+</head>
+<body id="top">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+    <marker id="dg-arrow" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#7d8a80"/></marker>
+    <marker id="dg-arrow-bad" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#a54924"/></marker>
+    <marker id="dg-arrow-good" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#216650"/></marker>
+  </defs></svg>
+  <a class="skip" href="#runs">Skip to the runs</a>
+  <header>
+    <div class="shell bar">
+      <a class="brand" href="./index.html"><svg aria-hidden="true" viewBox="0 0 30 30"><path d="m3 10 12-7 12 7-12 7zm0 5 12 7 12-7M3 20l12 7 12-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>Functional Tests</a>
+      <nav aria-label="Main"><a href="./index.html">Walkthrough</a><a class="repo" href="https://github.com/bulatgrzegorz/functional-tests">GitHub</a></nav>
+    </div>
+  </header>
+  <main>
+    <section class="hero shell">
+      <div class="intro">
+        <p class="eyebrow">Case study · booking-microservices</p>
+        <h1>Green CI.<br> <em>Four bugs.</em></h1>
+        <p class="lead"><a href="https://github.com/meysamhadeli/booking-microservices">booking-microservices</a> is a .NET sample of four services on Aspire, with 41 tests and a green CI on the commit we forked. We added functional tests that start the whole product, empty, as <code>aspire run</code> does. The first run never got past startup.</p>
+        <div class="hero-links">
+          <a class="primary" href="https://github.com/bulatgrzegorz/booking-microservices/pull/1">Read the pull request</a>
+          <a href="#runs">Follow the runs</a>
+        </div>
+      </div>
+      <figure class="hero-art system">
+        <div class="plate"><span>The booking system</span><code>POST /api/v1/booking</code></div>
+        <svg viewBox="0 0 660 272" role="img" aria-labelledby="system-title system-desc">
+          <title id="system-title">The four services of booking-microservices</title>
+          <desc id="system-desc">Identity, Flight, Booking and Passenger, each with its own stores, all on one RabbitMQ through Wolverine. Booking calls Flight and Passenger over gRPC. Identity announces new users with UserCreated, which Passenger consumes; Flight announces SeatReserved and Booking BookingCreated.</desc>
+          <defs><marker id="sys-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#8fd3c1"/></marker></defs>
+          <g class="sys-box"><rect x="10" y="44" width="136" height="64" rx="6"/><text x="22" y="72" class="sys-name">Identity</text><text x="22" y="92" class="sys-sub">PostgreSQL</text></g>
+          <g class="sys-box"><rect x="178" y="44" width="136" height="64" rx="6"/><text x="190" y="72" class="sys-name">Flight</text><text x="190" y="92" class="sys-sub">PostgreSQL · Mongo</text></g>
+          <g class="sys-box"><rect x="346" y="44" width="136" height="64" rx="6"/><text x="358" y="72" class="sys-name">Booking</text><text x="358" y="92" class="sys-sub">EventStoreDB · Mongo</text></g>
+          <g class="sys-box"><rect x="514" y="44" width="136" height="64" rx="6"/><text x="526" y="72" class="sys-name">Passenger</text><text x="526" y="92" class="sys-sub">PostgreSQL · Mongo</text></g>
+          <text class="sys-edge" x="330" y="70" text-anchor="middle">gRPC</text><text class="sys-edge" x="498" y="70" text-anchor="middle">gRPC</text>
+          <path class="sys-line" d="M346 82H316" marker-end="url(#sys-arrow)"/><path class="sys-line" d="M482 82H512" marker-end="url(#sys-arrow)"/>
+          <path class="sys-line" d="M78 108V198M246 108V198M414 108V198"/><path class="sys-line" d="M582 198V110" marker-end="url(#sys-arrow)"/>
+          <rect class="sys-tag" x="34.5" y="134" width="87" height="18" rx="3"/><text class="sys-edge" x="78" y="147" text-anchor="middle">UserCreated</text><rect class="sys-tag" x="199.5" y="134" width="93" height="18" rx="3"/><text class="sys-edge" x="246" y="147" text-anchor="middle">SeatReserved</text><rect class="sys-tag" x="361" y="134" width="106" height="18" rx="3"/><text class="sys-edge" x="414" y="147" text-anchor="middle">BookingCreated</text><rect class="sys-tag" x="509" y="134" width="146" height="18" rx="3"/><text class="sys-edge" x="582" y="147" text-anchor="middle">consumes UserCreated</text>
+          <rect class="sys-bus" x="10" y="198" width="640" height="38" rx="6"/>
+          <text x="330" y="222" class="sys-name" font-size="13" text-anchor="middle">RabbitMQ · Wolverine</text>
+          <text class="sys-sub" x="330" y="261" text-anchor="middle">Each service also keeps a Mongo read model, fed by its own internal commands</text>
+        </svg>
+        <figcaption><ol class="hero-steps"><li>Token</li><li>Passenger</li><li>Flight &amp; seat</li><li>Booking</li></ol></figcaption>
+      </figure>
+    </section>
+
+    <div class="shell">
+      <section class="section" aria-labelledby="added-heading">
+        <p class="eyebrow">What the migration added</p>
+        <h2 id="added-heading">The whole product, <em>in every test.</em></h2>
+        <p>We ran our <a href="https://github.com/bulatgrzegorz/functional-tests/tree/main/skills/add-functional-tests">add-functional-tests</a> skill on a fork. It extended the repo's Aspire AppHost and moved it from Aspire 13.1 to 17. It also wired each service to its peers through Aspire endpoints instead of fixed <code>localhost</code> ports, and added a TUnit project with four tests: health, a user registration and two booking journeys. Nothing is faked: the product calls no API outside itself, so WireMock had nothing to stand in for. Every run starts PostgreSQL, MongoDB, EventStoreDB and RabbitMQ empty, and every test is one trace across all four services.</p>
+        <div class="table-scroll">
+          <table class="modes-table">
+            <thead><tr><th>Test mode</th><th>Booking runs as</th><th>Identity, Flight, Passenger</th><th>Final result</th></tr></thead>
+            <tbody>
+              <tr><td>Aspire</td><td>a process, as <code>aspire run</code> starts it</td><td>processes</td><td>4 / 4 · 52 s</td></tr>
+              <tr><td>Container</td><td>its published image</td><td>their published images</td><td>4 / 4 · 1 m 57 s</td></tr>
+              <tr><td>InProcess</td><td>part of the test process</td><td>processes</td><td>4 / 4 · 56 s</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="runs" aria-labelledby="runs-heading">
+        <p class="eyebrow">Five commits, one run each</p>
+        <h2 id="runs-heading">Each fix showed <em>the next bug.</em></h2>
+        <p>The pull request keeps the order the tests surfaced the bugs: the tests first, then one commit per fix. Each row is a run of the four tests at that commit, in Aspire mode.</p>
+        <ol class="runs">
+          <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/db36a4c73d1cd8cf0abf61d37b18d255cc357a43">Add functional tests</a><small>db36a4c</small></div>
+            <div class="dots" aria-label="0 of 4 passed"><i></i><i></i><i></i><i></i><b>0 / 4</b></div>
+            <p>Identity exits on its first start. The application never comes up, and every test times out after 180 s. <a href="#identity">Bug 1</a></p></li>
+          <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/e2b769d8c55d18ac014e4349f16fb773c2f0abbc">Identity: seed once Wolverine has started</a><small>e2b769d</small></div>
+            <div class="dots" aria-label="1 of 4 passed"><i class="ok"></i><i></i><i></i><i></i><b>1 / 4</b></div>
+            <p>Three failures at once: a passenger Passenger can't read, a <code>BookingCreated</code> without an id, and a 401 from register-user. The logs hold 34 "Could not resolve internal command type" errors. <a href="#queue">Bug 2</a></p></li>
+          <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/00cf924d3a4f14355215f1c56937c9c0ce202c12">Keep internal commands on each service's local queue</a><small>00cf924</small></div>
+            <div class="dots" aria-label="1 of 4 passed"><i class="ok"></i><i></i><i></i><i></i><b>1 / 4</b></div>
+            <p>Passengers are readable, so both bookings run. One answers 500 and the other publishes the empty id. <a href="#booking-id">Bug 3</a></p></li>
+          <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/1a09110855600f93fc51657d502f23aa366de6c8">Booking: give BookingCreatedDomainEvent its booking's id</a><small>1a09110</small></div>
+            <div class="dots" aria-label="3 of 4 passed"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i></i><b>3 / 4</b></div>
+            <p>Both booking journeys pass. Registering a user still answers 401. <a href="#register">Bug 4</a></p></li>
+          <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/ad0a496337735a4f7d71d0380c34fe6cf43a7cfe">Identity: accept its own bearer tokens on register-user</a><small>ad0a496</small></div>
+            <div class="dots" aria-label="4 of 4 passed"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><b>4 / 4</b></div>
+            <p>Green in all three modes. The journeys now register their passengers through Identity instead of playing its part on the broker.</p></li>
+        </ol>
+      </section>
+    </div>
+
+    <div class="chapternav"><nav class="shell" aria-label="Bugs">
+      <a href="#identity">Identity crash</a><a href="#queue">One shared queue</a><a href="#booking-id">Empty booking id</a><a href="#register">Rejected tokens</a>
+    </nav></div>
+
+    <div class="shell">
+      <section class="chapter bug" id="identity">
+        <div class="chapter-copy">
+          <div class="heading">
+            <p class="eyebrow">Bug 1 · Identity · startup</p>
+            <h2>Crashes once,<br> <em>then never again.</em></h2>
+            <p>On an empty database Identity exits during startup. Its seeder runs inside <code>UseMigration</code>, before <code>app.Run()</code>. It saves the two seed users, then publishes <code>UserCreated</code> for each one through Wolverine, which hasn't started yet. On the next start the users exist, the seeder publishes nothing, and Identity runs. So every developer meets the crash once, on their first <code>aspire run</code>, and a restart makes it go away. The seed users never reach Passenger.</p>
+            <p class="answer"><strong>Why the repo's tests missed it</strong>Griffin's seed manager runs seeders only outside the <code>test</code> environment, and the repo's tests run in <code>test</code>. They seed their own users after the host has started. Nothing ever ran the real seeder on an empty database.</p>
+          </div>
+          <div class="support">
+            <h3>What made it visible</h3>
+            <p>Every test run starts from empty databases, in containers that live only for the session.</p>
+            <p class="links"><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/e2b769d8c55d18ac014e4349f16fb773c2f0abbc">The fix</a>: seed from a hosted service registered after Wolverine's, so it runs once the bus is up and before Kestrel listens. · <a href="https://github.com/meysamhadeli/Griffin/blob/1c0c9242ca49082755a738b9300927659c0fedbc/src/EFCore/SeedManagers.cs#L16">Griffin's environment check</a></p>
+          </div>
+        </div>
+        <div class="order-lab">
+<div class="plate"><span>How it happens</span><code>startup order</code></div>
+<div class="dg-wrap"><svg class="dg" viewBox="0 0 640 326" role="img" aria-labelledby="dg1-t dg1-d">
+<title id="dg1-t">Identity's startup, three ways</title>
+<desc id="dg1-d">First start on an empty database: migrate, save the seed users, publish UserCreated before the host has started, so Wolverine throws and the process exits. Second start: the users exist, nothing is published, Wolverine and Kestrel start, and Passenger never hears of the seed users. After the fix: migrate, Wolverine starts, then the seeder saves and publishes, then Kestrel listens.</desc>
+<text class="m s" x="16" y="22">UseInfrastructure(), before app.Run()</text>
+<text class="m s" x="384" y="22">app.Run(): the host starts</text>
+<path class="ln-skip" d="M370 10V316"/>
+<text class="t bad" x="16" y="52">FIRST START · EMPTY DATABASE</text>
+<path class="ln" d="M60 82H282"/><path class="ln-skip" d="M282 82H590"/>
+<circle class="dot-good" cx="60" cy="82" r="10"/><text class="glyph" x="60" y="86">✓</text><text class="c " x="60" y="110">Migrate</text><circle class="dot-good" cx="158" cy="82" r="10"/><text class="glyph" x="158" y="86">✓</text><text class="c " x="158" y="110">Save the two</text><text class="c " x="158" y="124">seed users</text><circle class="dot-bad" cx="282" cy="82" r="10"/><text class="glyph" x="282" y="86">✕</text><text class="c bad" x="282" y="110">Publish UserCreated:</text><text class="c bad" x="282" y="124">Wolverine throws</text>
+<text class="m bad c" x="326" y="72">exits</text>
+<circle class="dot-skip" cx="420" cy="82" r="9"/><text class="c s" x="420" y="110">Wolverine</text><text class="c s" x="420" y="124">starts</text><circle class="dot-skip" cx="590" cy="82" r="9"/><text class="c s" x="590" y="110">Kestrel</text><text class="c s" x="590" y="124">listens</text>
+<text class="t" x="16" y="146">SECOND START · THE CRASH IS GONE</text>
+<path class="ln" d="M60 176H590"/>
+<circle class="dot-good" cx="60" cy="176" r="10"/><text class="glyph" x="60" y="180">✓</text><text class="c " x="60" y="204">Migrate</text><circle class="dot-skip" cx="158" cy="176" r="9"/><text class="c s" x="158" y="204">Users exist:</text><text class="c s" x="158" y="218">nothing to save</text><circle class="dot-skip" cx="282" cy="176" r="9"/><text class="c bad" x="282" y="204">Nothing to publish:</text><text class="c bad" x="282" y="218">Passenger never hears</text>
+<circle class="dot-good" cx="420" cy="176" r="10"/><text class="glyph" x="420" y="180">✓</text><text class="c " x="420" y="204">Wolverine</text><text class="c " x="420" y="218">starts</text><circle class="dot-good" cx="590" cy="176" r="10"/><text class="glyph" x="590" y="180">✓</text><text class="c " x="590" y="204">Kestrel</text><text class="c " x="590" y="218">listens</text>
+<text class="t good" x="16" y="240">AFTER THE FIX · e2b769d</text>
+<path class="ln" d="M60 270H590"/>
+<circle class="dot-good" cx="60" cy="270" r="10"/><text class="glyph" x="60" y="274">✓</text><text class="c " x="60" y="298">Migrate</text><circle class="dot-good" cx="420" cy="270" r="10"/><text class="glyph" x="420" y="274">✓</text><text class="c " x="420" y="298">Wolverine</text><text class="c " x="420" y="312">starts</text><circle class="dot-good" cx="505" cy="270" r="10"/><text class="glyph" x="505" y="274">✓</text><text class="c " x="505" y="298">Seed users,</text><text class="c " x="505" y="312">publish</text><circle class="dot-good" cx="590" cy="270" r="10"/><text class="glyph" x="590" y="274">✓</text><text class="c " x="590" y="298">Kestrel</text><text class="c " x="590" y="312">listens</text>
+</svg></div>
+
+          <div class="plate"><span>identity-service · first start</span><code>commit db36a4c</code></div>
+<pre class="code"><code><span class="failed">Unhandled exception. Wolverine.WolverineHasNotStartedException:
+  Wolverine cannot function until the underlying IHost has been started.</span><span>   at Wolverine.Runtime.MessageBus.PublishAsync[T](T message, ...)
+   at Griffin.Core.EventDispatcher.SendAsync[T](...)
+   at Identity.Data.Seed.IdentityDataSeeder.SeedUsers()
+   at Griffin.EFCore.Extensions.UseMigration[TContext](...)
+   at Identity...InfrastructureExtensions.UseInfrastructure(...)</span></code></pre>
+          <div class="plate"><span>The cause</span><code>IdentityDataSeeder.cs</code></div>
+<pre class="code"><code><span class="note">// UseInfrastructure(), before app.Run(): migrate, then seed</span><span>app.UseMigration&lt;IdentityContext&gt;();</span><span class="note">// IdentityDataSeeder.SeedUsers()</span><span>var result = await _userManager.CreateAsync(InitialData.Users.First(), "Admin@123456");</span><span class="current">await _eventDispatcher.SendAsync(new UserCreated(...));  // the bus hasn't started</span><span>...</span><span class="note">// the second check looks for a user nobody has: the seed user is "samh2"</span><span class="current">if (await _userManager.FindByNameAsync("meysamh2") == null)</span></code></pre>
+        </div>
+      </section>
+
+      <section class="chapter bug" id="queue">
+        <div class="chapter-copy">
+          <div class="heading">
+            <p class="eyebrow">Bug 2 · Every service · messaging</p>
+            <h2>Four services,<br> <em>one queue.</em></h2>
+            <p>Each service copies its writes into its Mongo read model through internal commands, all sent as Griffin's single <code>DurableInternalCommand</code> type. Wolverine handled each command on the service's local queue. Through conventional RabbitMQ routing, it also sent a copy to one queue named after the type, and all four services consume that queue. A copy that lands in another service fails there and ends in the dead-letter queue. A copy that lands back in its owner runs a second time.</p>
+            <p>Passenger's projection checks whether the passenger exists, then inserts. When it runs twice at once, both runs insert. From then on, <code>GetPassengerById</code>'s <code>SingleOrDefault</code> answers 500 for that passenger, so they can never book.</p>
+            <p class="answer"><strong>Why the repo's tests missed it</strong>In the <code>test</code> environment Griffin replaces every external transport with a stub (<code>StubAllExternalTransports()</code>), and each service's tests start only that service. The shared queue exists only when more than one service runs against the same broker.</p>
+          </div>
+          <div class="support">
+            <h3>What made it visible</h3>
+            <p>The product's own services run together on one RabbitMQ, and each test is one trace, so the second delivery shows up next to the first.</p>
+            <p class="links"><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/00cf924d3a4f14355215f1c56937c9c0ce202c12">The fix</a>: an explicit route that keeps <code>DurableInternalCommand</code> on each service's own durable local queue, set from ServiceDefaults. Its lasting home is Griffin. · <a href="https://github.com/meysamhadeli/Griffin/blob/1c0c9242ca49082755a738b9300927659c0fedbc/src/Wolverine/Extensions.cs#L54-L72">Griffin's routing</a></p>
+          </div>
+        </div>
+        <div class="order-lab">
+<div class="plate"><span>How it happens</span><code>one command, two routes</code></div>
+<div class="dg-wrap"><svg class="dg" viewBox="0 0 640 350" role="img" aria-labelledby="dg2-t dg2-d">
+<title id="dg2-t">Where Passenger's internal command goes</title>
+<desc id="dg2-d">Passenger's handler sends one DurableInternalCommand. Wolverine handles it on Passenger's local queue, which inserts the passenger into the read model, and also sends a copy to one RabbitMQ queue that all four services consume. The copy reaches one of them: Identity, Flight or Booking fail and dead-letter it; Passenger runs it a second time and inserts the passenger again. The read model then holds two documents for one passenger, and reading it answers 500.</desc>
+<text class="t" x="16" y="22">ONE PASSENGER, ONE INTERNAL COMMAND</text>
+<rect class="box" x="16" y="40" width="176" height="54" rx="5"/><text class="b" x="28" y="62">Passenger</text><text class="m" x="28" y="80">DurableInternalCommand</text>
+<path class="ln" d="M192 67H258" marker-end="url(#dg-arrow)"/><text class="m s c" x="225" y="59">a copy</text>
+<rect class="box-bus" x="262" y="40" width="150" height="54" rx="5"/><text class="b" x="274" y="62">RabbitMQ</text><text class="m" x="274" y="80">one shared queue</text>
+<text class="s" x="262" y="114">4 consumers: each copy</text><text class="s" x="262" y="129">goes to one of them</text>
+<path class="ln-bad" d="M412 67L466 41" marker-end="url(#dg-arrow-bad)"/><rect class="box-bad" x="470" y="20" width="154" height="42" rx="5"/><text class="b" x="482" y="37">Identity</text><text class="m bad" x="482" y="53">fails → dead letter</text><path class="ln-bad" d="M412 67L466 97" marker-end="url(#dg-arrow-bad)"/><rect class="box-bad" x="470" y="76" width="154" height="42" rx="5"/><text class="b" x="482" y="93">Flight</text><text class="m bad" x="482" y="109">fails → dead letter</text><path class="ln-bad" d="M412 67L466 153" marker-end="url(#dg-arrow-bad)"/><rect class="box-bad" x="470" y="132" width="154" height="42" rx="5"/><text class="b" x="482" y="149">Booking</text><text class="m bad" x="482" y="165">fails → dead letter</text><path class="ln" d="M412 67L466 209" marker-end="url(#dg-arrow)"/><rect class="box" x="470" y="188" width="154" height="42" rx="5"/><text class="b" x="482" y="205">Passenger</text><text class="m bad" x="482" y="221">runs it again · 2.00 s</text>
+<path class="ln-good" d="M104 94V136" marker-end="url(#dg-arrow-good)"/><text class="m good" x="112" y="120">1.62 s · local queue</text>
+<rect class="box-good" x="16" y="140" width="176" height="44" rx="5"/><text class="b" x="28" y="159">Projection, run 1</text><text class="s" x="28" y="175">finds nothing, inserts</text>
+<path class="ln" d="M104 184V298H228" marker-end="url(#dg-arrow)"/>
+<path class="ln-bad" d="M547 230V298H436" marker-end="url(#dg-arrow-bad)"/><text class="s bad c" x="491" y="290">run 2: inserts too</text>
+<rect class="box-bad" x="232" y="270" width="200" height="56" rx="5"/><text class="b" x="244" y="291">Passenger read model</text><text class="m bad" x="244" y="310">2 documents, 1 passenger</text>
+<text class="m bad c" x="332" y="344">GET /passenger/{id} → 500: Sequence contains more than one element</text>
+</svg></div>
+
+          <div class="plate"><span>One test's trace · passenger-service</span><code>commit e2b769d</code></div>
+<pre class="code"><code><span>0.28 s  receive  UserCreated              from RabbitMQ</span><span class="current">1.62 s  handle   DurableInternalCommand   local queue</span><span>1.99 s  send     DurableInternalCommand   RabbitMQ, the shared queue</span><span class="current">2.00 s  handle   DurableInternalCommand   from the shared queue: again</span><span class="failed">6.00 s  GET passenger/{id}  500  Sequence contains more than one element</span><span>  ...   the same 500 on every poll, until the test gives up at 30 s</span></code></pre>
+          <div class="plate"><span>Another service's log</span><code>identity-service</code></div>
+<pre class="code"><code><span class="failed">System.InvalidOperationException: Could not resolve internal command type
+  'Passenger.Passengers.Features.CompletingRegisterPassenger.V1.CompleteRegisterPassengerMongoCommand'.</span></code></pre>
+          <p class="lab-text"><strong>Where the duplicate comes from.</strong> The projection runs <code>FirstOrDefaultAsync</code>, then <code>InsertOneAsync</code> if nothing came back. Two runs 380 ms apart, reading before either has written, both insert.</p>
+        </div>
+      </section>
+
+      <section class="chapter bug" id="booking-id">
+        <div class="chapter-copy">
+          <div class="heading">
+            <p class="eyebrow">Bug 3 · Booking · event sourcing</p>
+            <h2>Every booking<br> <em>after the first</em> fails.</h2>
+            <p>In one test session the first booking succeeds and publishes <code>BookingCreated</code> with the id <code>00000000-…</code>. Every later booking answers 500. The record's positional <code>Id</code> never sets anything, because <code>Entity&lt;Guid&gt;</code> already has an <code>Id</code> property, and the compiler says so on every build. The aggregate takes its id from this event, so every booking gets <code>Guid.Empty</code> and appends to the same event stream, where only the first append succeeds.</p>
+            <p>A failed booking also has side effects. The handler publishes <code>BookingCreated</code> and reserves the seat in Flight before it appends, so each 500 has already announced a booking and taken a seat.</p>
+            <p class="answer"><strong>Why the repo's tests missed it</strong>The repo's test books once per fresh EventStoreDB, with Flight and Passenger replaced by NSubstitute mocks. Its assertion, <code>response?.Id.Should().BeGreaterThanOrEqualTo(0)</code>, is on a <code>ulong</code>, so it can't fail. And it checks that some <code>BookingCreated</code> was published, not which id it carries.</p>
+          </div>
+          <div class="support">
+            <h3>What made it visible</h3>
+            <p>Two tests book in the same session against one store, and one of them asserts the id the message carries.</p>
+            <p class="links"><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/1a09110855600f93fc51657d502f23aa366de6c8">The fix</a>: drop the positional parameter and set the <code>Id</code> property. · <a href="https://github.com/bulatgrzegorz/booking-microservices/blob/1182f4defd8c36704600c65a380b161e70bb018e/src/Services/Booking/tests/IntegrationTest/Booking/Features/CreateBookingTests.cs#L38-L43">The repo's test</a></p>
+          </div>
+        </div>
+        <div class="order-lab">
+<div class="plate"><span>How it happens</span><code>one event stream</code></div>
+<div class="dg-wrap"><svg class="dg" viewBox="0 0 640 300" role="img" aria-labelledby="dg3-t dg3-d">
+<title id="dg3-t">Two bookings, one event stream, and the failed booking's steps</title>
+<desc id="dg3-d">Both bookings create a BookingCreatedDomainEvent whose Id is Guid.Empty, because the record's Id parameter is never read. Both append to the stream Booking-00000000: the first creates it, the second expects no stream and finds version 0, so it fails. Before that append, the second booking has already read the flight, passenger and seats, published BookingCreated and reserved the seat in Flight; none of it is undone, and the request answers 500.</desc>
+<text class="t" x="16" y="22">TWO BOOKINGS, ONE STREAM</text>
+<rect class="box" x="16" y="36" width="150" height="40" rx="5"/><text class="b" x="28" y="54">1st booking</text><text class="s" x="28" y="69">new command id</text>
+<rect class="box" x="16" y="96" width="150" height="40" rx="5"/><text class="b" x="28" y="114">2nd booking</text><text class="s" x="28" y="129">new command id</text>
+<path class="ln" d="M166 56L216 80" marker-end="url(#dg-arrow)"/><path class="ln" d="M166 116L216 92" marker-end="url(#dg-arrow)"/>
+<rect class="box-bad" x="220" y="62" width="176" height="48" rx="5"/><text class="m" x="232" y="81">event Id: 00000000-…</text><text class="s bad" x="232" y="99">the Id parameter is unread</text>
+<path class="ln" d="M396 86H436" marker-end="url(#dg-arrow)"/>
+<rect class="box" x="440" y="36" width="184" height="100" rx="5"/><text class="m b" x="452" y="56">Booking-00000000-…</text>
+<circle class="dot-good" cx="460" cy="83" r="8"/><text class="glyph" x="460" y="87" style="font-size:10px">✓</text><text class="s" x="474" y="81">1st: creates it</text><text class="m good" x="474" y="95">version 0</text>
+<circle class="dot-bad" cx="460" cy="115" r="8"/><text class="glyph" x="460" y="119" style="font-size:10px">✕</text><text class="s" x="474" y="113">2nd: expects no stream</text><text class="m bad" x="474" y="127">finds version 0</text>
+<text class="t" x="16" y="182">THE 2ND BOOKING, IN ORDER</text>
+<rect class="box" x="12" y="196" width="148" height="56" rx="5"/><text class="m s" x="22" y="214">1</text><text class="b" x="36" y="214">Read</text><text class="s" x="36" y="234">3 gRPC calls ✓</text><rect class="box-bad" x="168" y="196" width="148" height="56" rx="5"/><text class="m s" x="178" y="214">2</text><text class="b" x="192" y="214">Publish</text><text class="m" x="192" y="234">BookingCreated ✓</text><rect class="box-bad" x="324" y="196" width="148" height="56" rx="5"/><text class="m s" x="334" y="214">3</text><text class="b" x="348" y="214">Reserve the seat</text><text class="s" x="348" y="234">in Flight ✓</text><rect class="box-bad" x="480" y="196" width="148" height="56" rx="5"/><text class="m s" x="490" y="214">4</text><text class="b" x="504" y="214">Append the event</text><text class="m bad" x="504" y="234">EventStoreDB ✕</text>
+<path class="ln-bad" d="M172 264V270H468V264"/><text class="s bad c" x="320" y="287">done before the append fails, and never undone</text>
+<text class="m bad c" x="554" y="287">POST /booking → 500</text>
+</svg></div>
+
+          <div class="plate"><span>booking-service · second booking</span><code>commit 00cf924</code></div>
+<pre class="code"><code><span class="failed">WrongExpectedVersionException: Append failed due to WrongExpectedVersion.
+Stream: Booking-00000000-0000-0000-0000-000000000000,
+Expected version: None, Actual version: 0</span></code></pre>
+          <div class="plate"><span>The cause, and the compiler's warning</span><code>CreateBooking.cs</code></div>
+<pre class="code"><code><span class="current">public record BookingCreatedDomainEvent(Guid Id, PassengerInfo PassengerInfo, Trip Trip)
+    : Entity&lt;Guid&gt;, IDomainEvent;</span><span class="note">// warning CS8907: Parameter 'Id' is unread. Did you forget to use it
+//   to initialize the property with that name?</span></code></pre>
+          <div class="plate"><span>The failed booking's trace</span><code>500</code></div>
+<pre class="code"><code><span>booking  send  BookingCreated  rabbitmq://exchange/...BookingCreated</span><span>booking  gRPC  FlightGrpcService/ReserveSeat     OK</span><span>flight   send  SeatReserved</span><span class="failed">booking  gRPC  Streams/BatchAppend   failed  →  POST /api/v1/booking 500</span></code></pre>
+        </div>
+      </section>
+
+      <section class="chapter bug" id="register">
+        <div class="chapter-copy">
+          <div class="heading">
+            <p class="eyebrow">Bug 4 · Identity · auth</p>
+            <h2>A token Identity<br> <em>won’t take.</em></h2>
+            <p><code>POST /api/v1/identity/register-user</code> answers 401, even with a token Identity has just issued. The endpoint uses <code>.RequireAuthorization()</code> with the default scheme, which in Identity is ASP.NET Identity's cookie. Identity never registers JWT bearer authentication, and no endpoint issues the cookie, so no client can register a user. The repo's own <code>booking.rest</code> sample, which signs in and then registers a user with the bearer token, fails the same way.</p>
+            <p class="answer"><strong>Why the repo's tests missed it</strong>The repo's tests send the <code>RegisterNewUser</code> command straight to MediatR (<code>Fixture.SendAsync</code>), never over HTTP, and their test host swaps authentication for a fake JWT handler. The endpoint's authorization never ran.</p>
+          </div>
+          <div class="support">
+            <h3>What made it visible</h3>
+            <p>The journeys go through the real Identity's HTTP API. Until the fix, the booking journeys published Identity's <code>UserCreated</code> themselves, and said so in a comment, so the rest could still be checked.</p>
+            <p class="links"><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/ad0a496337735a4f7d71d0380c34fe6cf43a7cfe">The fix</a>: Identity adds Griffin's JWT bearer setup, and the endpoint takes the same scoped policy as every other service. · <a href="https://github.com/bulatgrzegorz/booking-microservices/blob/1182f4defd8c36704600c65a380b161e70bb018e/booking.rest#L39-L54">booking.rest</a></p>
+          </div>
+        </div>
+        <div class="order-lab">
+<div class="plate"><span>How it happens</span><code>authentication schemes</code></div>
+<div class="dg-wrap"><svg class="dg" viewBox="0 0 640 306" role="img" aria-labelledby="dg4-t dg4-d">
+<title id="dg4-t">One bearer token, three endpoints</title>
+<desc id="dg4-d">The same bearer token from Identity's token endpoint. Flight, Passenger and Booking read it with JwtBearer and check its scope with the ApiScope policy: 200. Identity's register-user uses the default scheme, ASP.NET Identity's cookie: there is no cookie and the bearer header is never read: 401. After the fix, Identity reads it with JwtBearer and checks the identity-api scope: 200.</desc>
+<text class="t" x="16" y="22">ONE TOKEN, THREE ENDPOINTS</text>
+<rect class="box" x="16" y="128" width="130" height="44" rx="5"/><text class="b" x="28" y="146">Bearer token</text><text class="m s" x="28" y="163">/connect/token</text>
+<text class="m s" x="180" y="42">Flight · Passenger · Booking</text><path class="ln" d="M146 150L176 72" marker-end="url(#dg-arrow)"/><rect class="box" x="180" y="50" width="150" height="44" rx="5"/><text class="b" x="192" y="68">JwtBearer</text><text class="s" x="192" y="85">reads the header ✓</text><path class="ln" d="M330 72H346" marker-end="url(#dg-arrow)"/><rect class="box" x="350" y="50" width="150" height="44" rx="5"/><text class="b" x="362" y="68">ApiScope policy</text><text class="s" x="362" y="85">scope flight-api ✓</text><path class="ln" d="M500 72H516" marker-end="url(#dg-arrow)"/><rect class="box-good" x="520" y="50" width="104" height="44" rx="5"/><text class="b good" x="532" y="70" style="font-size:16px">200</text><text class="s" x="532" y="86">OK</text>
+<text class="m bad" x="180" y="120">Identity · register-user</text><path class="ln-bad" d="M146 150L176 150" marker-end="url(#dg-arrow-bad)"/><rect class="box-bad" x="180" y="128" width="150" height="44" rx="5"/><text class="b" x="192" y="146">Default scheme</text><text class="s bad" x="192" y="163">Identity’s cookie</text><path class="ln" d="M330 150H346" marker-end="url(#dg-arrow)"/><rect class="box-bad" x="350" y="128" width="150" height="44" rx="5"/><text class="b" x="362" y="146">No cookie</text><text class="s bad" x="362" y="163">bearer header unread</text><path class="ln" d="M500 150H516" marker-end="url(#dg-arrow)"/><rect class="box-bad" x="520" y="128" width="104" height="44" rx="5"/><text class="b bad" x="532" y="148" style="font-size:16px">401</text><text class="s" x="532" y="164">Unauthorized</text>
+<text class="m good" x="180" y="198">Identity after the fix · ad0a496</text><path class="ln" d="M146 150L176 228" marker-end="url(#dg-arrow)"/><rect class="box" x="180" y="206" width="150" height="44" rx="5"/><text class="b" x="192" y="224">JwtBearer</text><text class="s" x="192" y="241">AddJwt() ✓</text><path class="ln" d="M330 228H346" marker-end="url(#dg-arrow)"/><rect class="box" x="350" y="206" width="150" height="44" rx="5"/><text class="b" x="362" y="224">ApiScope policy</text><text class="s" x="362" y="241">scope identity-api ✓</text><path class="ln" d="M500 228H516" marker-end="url(#dg-arrow)"/><rect class="box-good" x="520" y="206" width="104" height="44" rx="5"/><text class="b good" x="532" y="226" style="font-size:16px">200</text><text class="s" x="532" y="242">OK</text>
+<text class="s" x="180" y="280">Identity registered only ASP.NET Identity’s cookie scheme,</text><text class="s" x="180" y="295">and no endpoint issues that cookie.</text>
+</svg></div>
+
+          <div class="plate"><span>Should_CreatePassenger_When_AdminRegistersUser</span><code>commit 1a09110</code></div>
+<pre class="code"><code><span>POST /connect/token                        200   (admin, scope identity-api)</span><span class="failed">POST /api/v1/identity/register-user        401</span></code></pre>
+          <div class="plate"><span>The cause</span><code>RegisterNewUser.cs</code></div>
+<pre class="code"><code><span>builder.MapPost($"{EndpointConfig.BaseApiPath}/identity/register-user", ...)</span><span class="current">    .RequireAuthorization()  // default scheme: ASP.NET Identity's cookie</span><span class="note">// Flight, Passenger and Booking: services.AddJwt() and the ApiScope policy.
+// Identity: AddIdentity() and IdentityServer, no bearer scheme at all.</span></code></pre>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="visible-heading">
+        <p class="eyebrow">The design, bug by bug</p>
+        <h2 id="visible-heading">What made them <em>visible.</em></h2>
+        <div class="table-scroll">
+          <table class="visible">
+            <thead><tr><th>Design choice</th><th>Bugs</th><th>What the repo's tests do instead</th></tr></thead>
+            <tbody>
+              <tr><td>Empty stores on every run: session-only containers, no volumes</td><td>1</td><td>run in the <code>test</code> environment, where the real seeder is skipped</td></tr>
+              <tr><td>The product's own services running together, on one broker</td><td>2, 4</td><td>start one service, with RabbitMQ stubbed and its peers mocked</td></tr>
+              <tr><td>Journeys through each service's HTTP API, with real tokens</td><td>4</td><td>send commands to MediatR, behind a fake JWT handler</td></tr>
+              <tr><td>Several tests in one session, asserting what a message carries</td><td>3</td><td>book once per fresh store, with an assertion that can't fail</td></tr>
+              <tr><td>One trace per test across all services</td><td>2, 3</td><td>read straight from the failing test's trace: the second delivery, and the seat taken before the append</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="also-heading">
+        <p class="eyebrow">Outside the journeys</p>
+        <h2 id="also-heading">Also <em>seen.</em></h2>
+        <ul class="also">
+          <li><strong>Committed signing keys.</strong> Identity's IdentityServer keys are in the repo (<code>Identity.Api/keys</code>), and they have expired. Every local run deletes them and writes a new one, so the working tree is dirty after each run.</li>
+          <li><strong>Tests that don't start on Apple silicon.</strong> The repo's integration tests use <code>eventstore/eventstore:24.10.5-bookworm-slim</code>, an amd64-only image. On an arm64 Mac it never reports healthy, and every test fails in its fixture.</li>
+          <li><strong>A typo that turns config off.</strong> Griffin binds <code>OTLPGrpcExporterEndpoint</code>, but each service's <code>appsettings.json</code> sets <code>OTLPGrpExporterEndpoint</code> for both of its OTLP exporters, so the defaults always apply.</li>
+          <li><strong>Fixed addresses.</strong> Every service validates tokens against <code>http://localhost:6005</code> from its appsettings, which works only while Identity sits on that port. The AppHost now hands each service Identity's real address.</li>
+        </ul>
+      </section>
+
+      <section id="locally" class="run-local">
+        <div><p class="eyebrow">Run it yourself</p><h2>See the four traces.</h2><p>With the .NET 11 SDK and Docker or Podman running, check out the <code>functional-tests</code> branch of the fork and run the suite from the repository root. Check out an earlier commit to watch a bug happen.</p></div>
+        <div class="terminal"><code>dotnet run --project src/Services/Booking/tests/FunctionalTest/Functional.Test.csproj</code><p>Add <code>TESTS_API_HOST=Container</code> to run every service from its image. Traces are at <a href="http://localhost:18888">localhost:18888</a>. The changes are in <a href="https://github.com/bulatgrzegorz/booking-microservices/pull/1">pull request #1</a>.</p></div>
+      </section>
+    </div>
+  </main>
+  <footer><div class="shell bar"><span>Functional Tests</span><a href="#top">Back to top</a></div></footer>
+</body>
+</html>
