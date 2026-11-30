@@ -1,0 +1,7 @@
+{
+  "name": "functional-tests",
+  "version": "0.1.0",
+  "description": "Adds Aspire + TUnit functional tests (one trace per test, WireMock fakes) to an existing .NET service, modeled on this repo.",
+  "repository": "https://github.com/bulatgrzegorz/functional-tests",
+  "license": "MIT"
+}

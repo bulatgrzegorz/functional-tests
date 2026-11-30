@@ -36,7 +36,7 @@ Or run the API as a container next to PostgreSQL and Kafka, like docker-compose:
 dotnet run --project AppHost -- --ApiContainer true   # or: aspire run --apphost AppHost/AppHost.csproj -- --ApiContainer true
 ```
 
-On every run the AppHost first builds the image (`dotnet publish -t:PublishContainer`, no Dockerfile needed) and then starts it on the same `localhost:5160`. If you have a Dockerfile, replace the body of `ApiContainer()` in `AppHost.cs` with `builder.AddDockerfile("api", "../Api")`.
+On every run the AppHost first builds the image (`dotnet publish -t:PublishContainer`, no Dockerfile needed) and then starts it on the same `localhost:5160`. If you have a Dockerfile, replace the body of `ApiContainer()` in `AppHost.cs` with `builder.AddDockerfile("api", "../Api")`. Each build moves the `api:latest` tag to the new image and leaves the previous one untagged (about 400 MB). `docker image prune` (or `podman image prune`) removes them.
 
 The inventory service is a third party, so the API only knows its URL (`Parameters:inventory-service-url`). In a real API that is a test or stage environment. Here it points at `InventoryService/`, a small example service the AppHost also starts, so `aspire run` works on a laptop. It reports 100 for `SKU-001`, 0 for `SKU-002` and 5 for anything else.
 
@@ -254,6 +254,25 @@ The tests never name its URL parameter: `ApiFixture` points every external servi
 
 ---
 
+## Add it to your service
+
+This repo isn't a library. You copy it and adapt it, because every part is something you may want to change. A
+[skill](skills/add-functional-tests/SKILL.md) does the copying for you. Run it in your service's repo with Claude Code:
+
+```console
+/plugin marketplace add bulatgrzegorz/functional-tests
+/plugin install functional-tests@functional-tests
+```
+
+Then ask *"add functional tests to this service"* (or run `/functional-tests:add-functional-tests`). It scans the repo
+(docker-compose first), asks once which databases, brokers, apps and OpenTelemetry changes to include, then adds an
+AppHost and a test project with health and happy-path tests. It runs the tests in all three API hosts and fixes the
+setup until they pass. Each run starts by cloning the latest version of this repo from GitHub, so it always copies the
+current code, even when the installed skill is older. For other agents, copy `skills/add-functional-tests/` into their
+skills folder.
+
+---
+
 ## Repo map
 
 ```
@@ -271,6 +290,8 @@ Tests/
   Clients/                    ApiClient (HTTP), KafkaClient (reads this test's messages)
   Stubs/                      ExternalServiceStub base; InventoryServiceStub: inventory stubs
   Fixtures/                   WireMock, dashboard, API hosts, WebApplicationFactory
+skills/
+  add-functional-tests/       the skill that adds all this to your service
 ```
 
 ---

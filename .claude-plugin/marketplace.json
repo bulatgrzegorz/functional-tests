@@ -1,0 +1,11 @@
+{
+  "name": "functional-tests",
+  "owner": { "name": "Grzegorz Bułat" },
+  "plugins": [
+    {
+      "name": "functional-tests",
+      "source": "./",
+      "description": "Adds Aspire + TUnit functional tests (one trace per test, WireMock fakes) to an existing .NET service, modeled on this repo."
+    }
+  ]
+}
