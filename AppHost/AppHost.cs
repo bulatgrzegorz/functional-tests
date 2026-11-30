@@ -34,6 +34,9 @@ if (builder.Configuration.GetValue<bool>("ApiContainer"))
         ApiContainer()
             .WithHttpEndpoint(port: 5160, targetPort: 8080) // SDK images listen on 8080; 5160 as in launchSettings (CreateOrder.http)
             .WithOtlpExporter()
+            // The environment its launch profile gives the project: SDK images and Dockerfiles default to Production,
+            // which reads other appsettings and skips Development-only startup (health in ServiceDefaults, seeding).
+            .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
             // Kafka advertises a separate listener to containers; its connection string is the host one.
             .WithEnvironment("Kafka__ConnectionString", ReferenceExpression.Create($"{kafka.Resource.InternalEndpoint.Property(EndpointProperty.HostAndPort)}"))
     );
@@ -66,10 +69,11 @@ IResourceBuilder<ContainerResource> ApiContainer()
     return builder.AddContainer("api", "api", "latest").WaitForCompletion(publish); // image name the SDK derives from Api.csproj
 }
 
-// What the API connects to, wherever it runs.
-void Wire<T>(IResourceBuilder<T> api) where T : IResourceWithEnvironment, IResourceWithEndpoints, IResourceWithWaitSupport
+// What the API connects to, wherever it runs. Returns the builder for resources that use the API (WaitFor, endpoints):
+// type that variable IResourceBuilder<IResourceWithEndpoints>, which both branches give.
+IResourceBuilder<T> Wire<T>(IResourceBuilder<T> api) where T : class, IResourceWithEnvironment, IResourceWithEndpoints, IResourceWithWaitSupport
 {
-    api
+    return api
         .WithReference(ordersDb, "Database").WaitFor(ordersDb)
         .WaitFor(kafka)
         .WithEnvironment("InventoryService__BaseUrl", inventoryService)

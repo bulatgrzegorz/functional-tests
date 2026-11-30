@@ -15,11 +15,11 @@ This file provides agentic coding agents with essential information about buildi
 # Run all tests
 dotnet test Tests/Tests.csproj
 
-# Run a single test class
-dotnet test Tests/Tests.csproj --filter "Tests.OrderTests"
+# Run a single test class (TUnit on Microsoft.Testing.Platform: --treenode-filter, not VSTest's --filter)
+dotnet test Tests/Tests.csproj --treenode-filter "/*/*/OrderTests/*"
 
 # Run a single test method
-dotnet test Tests/Tests.csproj --filter "Tests.OrderTests.Should_RejectOrder_When_InventoryIsInsufficient"
+dotnet test Tests/Tests.csproj --treenode-filter "/*/*/OrderTests/Should_RejectOrder_When_InventoryIsInsufficient"
 
 # Run with verbose output
 dotnet test Tests/Tests.csproj -v detailed
@@ -93,25 +93,26 @@ dotnet build Tests/Tests.csproj
 - **Arrange-Act-Assert**: Structure tests clearly with these sections
 - **Per-Test Isolation**: TUnit opens a `test case` span per test, each in its own trace
 - **Shared Infrastructure**: Leverage PerTestSession sharing to reuse containers across tests
-- **Stubs & Mocks**: Use WireMock for external service stubbing; trace-scoped via `traceparent` header
+- **Stubs & Mocks**: Use WireMock for external service stubbing; trace-scoped via `traceparent` header. For a call the API makes outside the test's trace (a queue, a scheduled job), set `MatchTrace = false` on a path the test owns and assert on `WireMockFixture.GetRequestsAsync()`
 - Use **TUnit assertions**: `await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK)`
 
 ### OpenTelemetry & Observability
 - Test-side spans (`TUnit`, `TUnit.Lifecycle`, HttpClient) are exported by `TUnit.OpenTelemetry` (via TUnit.Aspire) as "functional-tests"; `GlobalSetup.cs` only points it at the dashboard (`DOTNET_DASHBOARD_OTLP_ENDPOINT_URL`, fixed ports) - don't build a TracerProvider or create per-test activities by hand
 - Add instrumentation for: AspNetCore, Http, Kafka, Npgsql
-- The API takes OTLP endpoint/protocol/service name from `OTEL_*` env (`UseOtlpExporter()`); never hard-code them - Aspire and TUnit.Aspire set them per host
+- The API takes OTLP endpoint/protocol/service name from `OTEL_*` env (`UseOtlpExporter()`); never hard-code them - Aspire and TUnit.Aspire set them per host. In the tests TUnit.Aspire points the API at its own receiver, which accepts only http/protobuf (`aspire run` uses gRPC): an exporter with a protocol or endpoint set in code sends the tests nothing
 - TUnit sets test span status and records exceptions itself; hooks run inside their own spans, so `Activity.Current` in a hook is the hook span
 - Every test call to the API goes through `Clients/ApiTracingHandler` (all three API hosts): one client span per call (source `Tests.Api`, added with `TUnitOpenTelemetry.Configure` in `GlobalSetup.cs`) with the request and response bodies, and the `traceparent` header. .NET's own HttpClient span is off for that client (`ActivityHeadersPropagator = null`), so there is one span per call. Tests need no code for it
 - In-process API stays on `WebApplicationFactory<T>` (TUnit 1.83's `TestWebApplicationFactory<T>` hung when parallel tests made their first call together)
 
 ### Module Organization
+- **skills/add-functional-tests/**: the skill that ports this design into a client's service (`.claude-plugin/` publishes it as a plugin). Every run clones this repo from GitHub (`main`) as its reference, so a pushed change reaches clients on their next run: check that SKILL.md and its `references/` still describe it
 - **AppHost/**: Aspire AppHost - the single source of truth for the system
   - PostgreSQL + `ordersdb` (schema in `Database/orders.sql`), Kafka (+ `orders-topic` created on ResourceReady)
   - Third-party APIs as `AddExternalService(name, <name>-url parameter)`: a test/stage URL per environment, WireMock in the tests. `InventoryService/` is an example third party only, started by the AppHost so `aspire run` has something to call (`AppHost/appsettings.json` points `inventory-service-url` at it); a real API has no such project
   - Binds resources to the API's config keys (`ConnectionStrings__Database`, `Kafka__ConnectionString`, `InventoryService__BaseUrl`)
 - **Api/**: Minimal .NET API with POST `/api/orders` and `/health`
 - **Tests/**: Functional test suite, an overlay on the AppHost
-  - `ApiFixture.cs`: `AspireFixture<AppHost>` - only what differs in a test: every external service pointed at WireMock, dashboard OTLP, API host
+  - `ApiFixture.cs`: `AspireFixture<AppHost>` - only what differs in a test: every external service pointed at WireMock, dashboard OTLP, API host; local-only apps removed (`LocalOnlyApps`); every container session-only (no persistence, fixed name or named volume, so `aspire run`'s data is never touched); one-shot resources not waited for; the in-process API started once and waited for on `HealthPath`; a test's auth on its own `HttpClient` (`ApiClient(token, scheme)`, no cookies on the shared handler)
   - `Fixtures/ApiHosts.cs`: re-hosts the AppHost's `api` in-process by replaying its environment callbacks; Container mode passes `--ApiContainer=true` to the AppHost instead
   - `Fixtures/`: WireMock and dashboard containers, `LocalAppFixture` (WebApplicationFactory), `TestsConfiguration`
   - `Clients/`: Typed HTTP clients for the API under test
@@ -123,7 +124,7 @@ dotnet build Tests/Tests.csproj
 ### Infrastructure Management
 - **Aspire** (via the AppHost) runs PostgreSQL, Kafka and the API; change infrastructure in `AppHost.cs`, not in the tests
 - **Testcontainers** run what the tests own: WireMock (fakes for third parties) and the reused Aspire Dashboard
-- **API hosts** (`ApiHost` in `Tests/appsettings.json`, or `TESTS_API_HOST`): `Aspire` launched like `aspire run`; `InProcess` via WebApplicationFactory; `Container` as the published image on Aspire's network
+- **API hosts** (`ApiHost` in `Tests/appsettings.json`, or `TESTS_API_HOST`): `Aspire` launched like `aspire run`; `InProcess` via WebApplicationFactory; `Container` as the published image on Aspire's network, run as Development like the project
 - A new third party needs no test wiring: `ApiFixture` points every `ExternalServiceResource` URL parameter at WireMock. Add an `ExternalServiceStub` for its mocks and inject it into `ApiFixture` with `ClassDataSource`. An external service with a fixed URL (no parameter) fails the session fast
 
 ### Parallel Test Isolation
@@ -134,7 +135,7 @@ dotnet build Tests/Tests.csproj
 ### Configuration
 - `ApiHost` in `Tests/appsettings.json` selects the API host (read from the project folder, so no rebuild); the `TESTS_API_HOST` env var overrides it (see `TestsConfiguration.cs`)
 - `TraceBodies` (default `true`) puts request and response bodies on the API call spans (only `text/*` and JSON content types, cut at 16 KB; files, other binary bodies and bodies with a larger `Content-Length` are never read); `TESTS_TRACE_BODIES` overrides it
-- The API's configuration always comes from the AppHost model; tests only set every external service URL parameter to WireMock and set `ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL`
+- The API's configuration always comes from the AppHost model; tests only set every external service URL parameter to WireMock and set `ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL` (`ApiFixture.ConfigureBuilder` also makes the containers session-only)
 
 ---
 

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using WireMock.Admin.Mappings;
+using WireMock.Admin.Requests;
 using WireMock.Net.Testcontainers;
 
 namespace Tests.Fixtures;
@@ -18,7 +19,16 @@ public class WireMockFixture : FixtureBase
     protected override async Task Initialize()
     {
         _container = new WireMockContainerBuilder().Build();
-        await _container.StartAsync();
+        // Testcontainers waits for the port with no timeout; a lost port forward (Podman) would hang the session silently.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        try
+        {
+            await _container.StartAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new InvalidOperationException("WireMock didn't become ready in 3 minutes (a lost container port forward?); rerun.");
+        }
     }
     
     public override async ValueTask DisposeAsync()
@@ -42,7 +52,7 @@ public class WireMockFixture : FixtureBase
                 r.WithAddress(request.Path)
                     .WithMethod(request.Method)
                     .WithBody(request.Body, request.BodyMatcher)
-                    .WithHeaders(request.Headers)
+                    .WithHeaders(request.Headers, request.MatchTrace)
                     .WithConfiguration(request.Configure)
                     .Build())
             .WithResponse(r =>
@@ -54,9 +64,13 @@ public class WireMockFixture : FixtureBase
             .Build();
         
         var mappingResponse = await adminClient.PostMappingAsync(mappingModel);
-        if(!string.IsNullOrWhiteSpace(mappingResponse.Error)) throw new Exception(mappingResponse.Error);
+        if(!string.IsNullOrWhiteSpace(mappingResponse.Error)) throw new InvalidOperationException(mappingResponse.Error);
     }
     
+    // What the API sent: for calls a stub can't match by the test's trace (background work, binary bodies), filter these
+    // by a path or key the test owns.
+    public async Task<IList<LogEntryModel>> GetRequestsAsync() => await _container.CreateWireMockAdminClient().GetRequestsAsync();
+
     public class MockedRequest
     {
         public required Method Method { get; init; } = Method.Get;
@@ -64,6 +78,8 @@ public class WireMockFixture : FixtureBase
         public object? Body { get; init; }
         public BodyMatcher BodyMatcher { get; init; } = BodyMatcher.Exact;
         public List<(string Key, string Value)> Headers { get; init; } = [];
+        // Off for calls the API makes outside the test's trace (a queue, a scheduled job): match a path the test owns.
+        public bool MatchTrace { get; init; } = true;
         public Func<RequestModelBuilder, RequestModelBuilder>? Configure { get; init; } = null;
     }
 
@@ -158,11 +174,11 @@ public static class MockBuilderExtensions
             return requestModelBuilder;
         }
 
-        public RequestModelBuilder WithHeaders(List<(string Key, string Value)> headers)
+        public RequestModelBuilder WithHeaders(List<(string Key, string Value)> headers, bool matchTrace)
         {
             List<HeaderModel> headerModels = [];
 
-            if (Activity.Current is not null)
+            if (matchTrace && Activity.Current is not null)
             {
                 var traceId = Activity.Current.TraceId.ToString();
                 headerModels.Add(new HeaderModel()

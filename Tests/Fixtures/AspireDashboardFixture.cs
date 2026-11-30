@@ -12,7 +12,7 @@ public class AspireDashboardFixture : FixtureBase
     public const string OtlpHttpEndpoint = "http://localhost:18890";
     private IContainer _container = null!;
 
-    protected override async Task Initialize()
+    protected override Task Initialize()
     {
         _container = new ContainerBuilder("mcr.microsoft.com/aspire/dashboard:17.0")
             .WithPortBinding(18888, 18888)
@@ -23,7 +23,7 @@ public class AspireDashboardFixture : FixtureBase
             .WithReuse(true)
             .Build();
 
-        await _container.StartAsync();
+        return _container.StartAsync();
     }
 
     public override ValueTask DisposeAsync() => ValueTask.CompletedTask; // reused across runs
