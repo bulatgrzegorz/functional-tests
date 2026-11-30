@@ -25,6 +25,7 @@ service issues and which validate the tokens.
   of them, the identity service included), not only to the API. Keep its issuer fixed (`IssuerUri`), so a token reads
   the same from every address.
 - gRPC between projects goes over the peer's https endpoint: its http one also serves HTTP/1.1, so there is no h2c.
+  Between containers (Container mode runs every peer from its image): an HTTP/2-only port, container-mode.md, Peers.
 - Instrument every peer the journeys cross (SKILL.md step 6), or its part of each trace stays empty.
 
 ## ApiFixture

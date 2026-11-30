@@ -33,7 +33,7 @@ The references, loaded when a step points at them:
 | [dependencies.md](references/dependencies.md) | each database, broker and third party: AppHost resource, instrumentation, test client |
 | [peers-and-auth.md](references/peers-and-auth.md) | first-party peers, `ServiceClient`, a request scoped to one service, every way tests get a token |
 | [build-and-solution.md](references/build-and-solution.md) | central packages, analyzers, solutions, VSTest vs MTP, SDK pins, Aspire upgrades, formatting |
-| [container-mode.md](references/container-mode.md) | the API as an image: Dockerfile vs SDK publish, ports, environment, addresses |
+| [container-mode.md](references/container-mode.md) | the API and its peers as images: Dockerfile vs SDK publish, ports, environment, addresses, gRPC |
 | [opentelemetry.md](references/opentelemetry.md) | instrumenting APIs that already export, or build their own providers |
 | [test-patterns.md](references/test-patterns.md) | tenants, restarts, background calls, sequences, readiness, test-only settings, secrets |
 | [troubleshooting.md](references/troubleshooting.md) | symptoms by mode, machine limits |
@@ -202,8 +202,10 @@ Aspire upgrade). Then adapt it:
   Otherwise leave it out and tell the user (`aspire run` asks for missing parameters). Never copy API keys or secrets
   into the AppHost: they stay in user secrets. Settings only the tests set, and secrets the API needs to start:
   test-patterns.md.
-- **Container mode**: keep the `ApiContainer` branch: the SDK publish, or `AddDockerfile` with the API's Dockerfile.
-  Its port, environment and addresses: container-mode.md.
+- **Container mode**: keep the `ApiContainer` switch, and let it cover every first-party service, not only the API:
+  each one from its image (the SDK publish, or `AddDockerfile` with its Dockerfile), wired like its project. Container
+  mode tests what ships, the images talking over the container network. Ports, environment, addresses, gRPC between
+  containers: container-mode.md.
 - **Local-only apps**: `AddDotnetProject`, `AddViteApp`/`AddJavaScriptApp`, given the API endpoint they call.
 - Copy no example code from the reference (`InventoryService`, `orders-topic`, `ordersdb`): it belongs to the
   reference's own API.
@@ -330,6 +332,6 @@ Keep it short:
 - the happy paths written, the services each one ran through and any step the test played, and the flows you left out,
 - open items: parameters without a value, auth, bugs found, a runtime or SDK the user needs,
 - how to run: `dotnet test <tests csproj>`, `TESTS_API_HOST=InProcess|Container`, `aspire run`, and the dashboard at
-  http://localhost:18888. Container mode leaves the previous API image untagged on every run: `docker image prune`.
+  http://localhost:18888. Container mode leaves the previous images untagged on every run: `docker image prune`.
 
 If the repo has an `AGENTS.md` or `CLAUDE.md`, add a short "Functional tests" section with those commands. Don't commit.

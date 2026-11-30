@@ -1,7 +1,9 @@
 # Container mode
 
-The AppHost's `ApiContainer` branch runs the API from its image instead of as a process. The tests turn it on with
-`TESTS_API_HOST=Container`, and `aspire run -- --ApiContainer true` does the same for a developer.
+The AppHost's `ApiContainer` switch runs the API, and every first-party peer, from its image instead of as a process:
+Container mode tests what ships, the images talking to each other over the container network. The tests turn it on with
+`TESTS_API_HOST=Container`, and `aspire run -- --ApiContainer true` does the same for a developer. Aspire mode runs them
+all as processes; InProcess moves only the API into the test process.
 
 ## The image
 
@@ -61,6 +63,29 @@ returns, typed `IResourceBuilder<IResourceWithEndpoints>` (both branches give it
 constraint for that). Replace `WithReference(api)` with `WithReference(api.GetEndpoint("http"))`, because a container has
 no service discovery (keep the project reference in the project branch when an app needs its https endpoint), widen
 helper parameters typed `DotnetProjectResource`, and build the AppHost in both modes.
+
+## Peers
+
+Every first-party service goes through the same switch (worked on booking-microservices: Identity, Flight, Passenger
+and Booking as four images):
+
+- One helper per service, `Service(name, ...)`: a project or a container, then the same wiring for both. Wiring every
+  service needs goes in a generic `Common<T>` (references, waits, health check); each service's own keys come as an
+  `Action<IResourceBuilder<IResourceWithEnvironment>>` (both builders convert to it), and the helper returns
+  `IResourceBuilder<IResourceWithEndpoints>`, which `GetEndpoint` and `WaitFor` take.
+- One image publish at a time: chain each `<name>-image` executable on the previous one's `WaitForCompletion`. They
+  build the same shared projects, and parallel builds collide on their `obj` folders.
+- A peer's host port: its launchSettings HTTP port, as for the API, so a local-only app that calls it on a fixed
+  `localhost` port (a gateway) still finds it under `aspire run`.
+- gRPC between containers: a container has no dev certificate, and Kestrel serves HTTP/2 without TLS (h2c) only on a
+  port that speaks nothing else. Give each container a second endpoint, `WithHttpEndpoint(targetPort: 8081, name:
+  "grpc")`, with `Kestrel__Endpoints__Http__Url=http://+:8080`, `Kestrel__Endpoints__Grpc__Url=http://+:8081` and
+  `Kestrel__Endpoints__Grpc__Protocols=Http2`, and hand callers `GetEndpoint("grpc")` in container mode (`https` for
+  projects).
+- A service that writes under `/app` (Duende IdentityServer's signing keys, a `keys/` folder): SDK images run as the
+  non-root `app` user. Publish with `-p:ContainerUser=root` when its Dockerfile runs as root anyway (no `USER` line),
+  and say so; otherwise point the path at `/tmp`.
+- Memory: four .NET containers next to the stores need a VM of about 6 GB (troubleshooting.md, Machine).
 
 ## Pinned host ports
 

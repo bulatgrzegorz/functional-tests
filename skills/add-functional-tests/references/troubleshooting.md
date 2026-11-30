@@ -5,7 +5,8 @@ Look a failure up by where it shows. Fix the wiring, never the evidence (SKILL.m
 ## Machine
 
 - **Memory**: Elasticsearch, SQL Server, EventStoreDB and the like want 1-2 GB each, and a 2 GB Podman or Docker VM
-  OOM-kills them (a container exits with 137). Test runs need little: cap heavy containers in
+  OOM-kills them (a container exits with 137). Container mode adds every first-party service as a container (about
+  200 MB each): give the VM about 6 GB (`podman machine stop; podman machine set --memory 6144; podman machine start`). Test runs need little: cap heavy containers in
   `ApiFixture.ConfigureBuilder` with `WithEnvironment` (the last value wins), such as Elasticsearch
   `ES_JAVA_OPTS=-Xms256m -Xmx256m -XX:MaxDirectMemorySize=64m` with `xpack.ml.enabled=false`, SQL Server
   `MSSQL_MEMORY_LIMIT_MB`, Kafka `KAFKA_HEAP_OPTS` (a JVM uses about twice its heap). Otherwise tell the user to give
