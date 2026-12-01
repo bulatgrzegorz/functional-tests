@@ -201,7 +201,7 @@ Aspire upgrade). Then adapt it:
   the key the API reads. In `appsettings.json` `Parameters`, put the Development URL when it's a real test/stage URL.
   Otherwise leave it out and tell the user (`aspire run` asks for missing parameters). Never copy API keys or secrets
   into the AppHost: they stay in user secrets. Settings only the tests set, and secrets the API needs to start:
-  test-patterns.md.
+  test-patterns.md. A third party's gRPC API is its own `"<name>-grpc"` external service (dependencies.md, gRPC).
 - **Container mode**: keep the `ApiContainer` switch, and let it cover every first-party service, not only the API:
   each one from its image (the SDK publish, or `AddDockerfile` with its Dockerfile), wired like its project. Container
   mode tests what ships, the images talking over the container network. Ports, environment, addresses, gRPC between
@@ -240,11 +240,12 @@ named like the repo's other test projects if they follow a pattern; never reuse 
   `Stubs/ExternalServiceStub.cs`, `GlobalSetup.cs`, `appsettings.json`, also with no third party yet (the next one, or
   a WireMock identity provider, then needs no wiring). Rewrite only comments that name the reference's keys (orders,
   inventory). Change them only for the cases this skill names: `LocalAppFixture`'s entry type, usings and host
-  arguments (troubleshooting.md), WireMock's gRPC port (dependencies.md). Then the repo's formatting
+  arguments (troubleshooting.md). Then the repo's formatting
   (build-and-solution.md, Formatting).
 - **`.csproj`**: the reference packages and versions, pin comments included. Drop `Confluent.Kafka` without Kafka and
   add the broker clients the tests need. Reference the API, and the AppHost with `Aliases="apphost"` (both have a
-  top-level `Program`). With central package management, the versions go in `Directory.Packages.props`.
+  top-level `Program`). The `.proto` link: one per `.proto` the API compiles for a third party (dependencies.md, gRPC),
+  none without one. With central package management, the versions go in `Directory.Packages.props`.
 - **`ApiFixture.cs`**, in the reference's order:
   - `AspireFixture<apphost::Projects.<AppHost project name, dots as underscores>>`; `ApiName`, and `HealthPath` (the
     path in `WithHttpHealthCheck`).
@@ -267,7 +268,8 @@ named like the repo's other test projects if they follow a pattern; never reuse 
 - **Broker clients**: copy `KafkaClient` (with the right message type), or write the same thing for the broker from the
   dependency map. Read only the messages whose trace header contains `Activity.Current.TraceId`.
 - **`Stubs/<Service>Stub.cs`**: one per third party. Its setups match what the API really sends (method, path, query,
-  body). `Initialize()` holds the mocks every test needs, such as an OAuth token endpoint.
+  body). `Initialize()` holds the mocks every test needs, such as an OAuth token endpoint. gRPC: `DefineGrpcMock`
+  (dependencies.md, gRPC).
 
 Add both projects to the solution (or to the functional tests' own one) and `TestResults/` to `.gitignore` if it's
 missing; build-and-solution.md, Adding projects, has the `dotnet sln add` flags and what to check after it.

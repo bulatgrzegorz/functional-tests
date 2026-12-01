@@ -73,19 +73,40 @@ by WireMock through the reference's `ApiFixture`. No per-service test wiring is 
 
 - OAuth client credentials (the API fetches a token first): the token endpoint is a third party too. Stub it in that
   stub's `Initialize()` with a fake token, so every test gets it.
-- gRPC: WireMock serves it, but over `http://` gRPC needs HTTP/2 without TLS (h2c), which Kestrel serves only on an
-  HTTP/2-only port. Worked in a trial, no `.proto` needed:
-  - `WireMockFixture`: `new WireMockContainerBuilder().AddUrl("grpc://*:9093")`, and a
-    `GrpcUrlForApi` of `http://{Hostname}:{GetMappedPublicPort(9093)}` (with the same `host.docker.internal` swap for
-    Container mode as `UrlForApi`).
-  - `ApiFixture.ConfigureExternalServicesAddresses`: a `GrpcServices` set of external service names that get
-    `GrpcUrlForApi` instead of `UrlForApi`.
-  - A `GrpcServiceStub : ExternalServiceStub`: `POST /<package>.<Service>/<Method>`, response `Content-Type:
-    application/grpc`, the body the API's own generated message in a gRPC frame (byte 0 = 0, 4 bytes big-endian
-    length, then `message.ToByteArray()`), via `WithBodyAsBytes`, and `WithTrailingHeaders(grpc-status = 0)`.
-  - Protobuf bodies can't be matched like JSON: to assert what the API sent, read WireMock's request log
-    (`WireMock.GetRequestsAsync()`), filter by path and the test's `traceparent`, and parse the body
-    after its 5-byte frame header with the API's `<Request>.Parser`.
+- gRPC: WireMock serves it on a port of its own (gRPC over `http://` needs HTTP/2 without TLS, h2c, which a port that
+  also serves HTTP/1.1 can't offer). The reference has it built in; unary calls and server streams pass on all three API
+  hosts:
+  - AppHost: the third party's gRPC API is its own `AddExternalService("<name>-grpc", AddParameter("<name>-grpc-url"))`,
+    next to its REST one if it has one. `ApiFixture` gives a `-grpc` name `WireMockFixture.GrpcUrlForApi`: nothing
+    else to wire.
+  - `Tests.csproj`: link each `.proto` the API compiles for that client, at the path protoc gave it
+    (`<Message>.Descriptor.File.Name`: relative to the project, or to the `Protobuf` item's `ProtoRoot`), copied to the
+    output, as the reference does. WireMock decodes requests with it; without it every mock that matches a request
+    fails.
+  - Stub: `DefineGrpcMock(new <Request> { ... }, new <Reply> { ... })` with the API's generated messages, several
+    replies for a server stream, or `DefineGrpcMock(request, StatusCode.<Code>)` for an error. The RPC is the one
+    taking that request (and returning that reply) in the request's assembly. When two RPCs share those types, or the
+    messages come from another assembly (a contracts package), name it:
+    `WireMock.DefineGrpcMock(<Service>.Descriptor.FindMethodByName("<Method>"), request, [replies])`.
+  - Matching: only the request fields that are set; unset ones match anything, so a field can't be matched against its
+    default (`0`, `""`), and `new <Request>()` matches any call. Replies go as raw gRPC frames, so any reply type works.
+    Untested in a matched request: int64 fields and well-known types (`Timestamp`).
+  - A gRPC call outside the test's trace (background work): `DefineGrpcMock` always matches the trace, so add a
+    `MatchTrace` parameter when an API needs one. To assert what was sent, read `WireMock.GetRequestsAsync()`, filter
+    by path and a value the test owns, and parse the body after its 5-byte frame header with `<Request>.Parser`.
+  - Streaming limits (WireMock.Net 2.x source): it answers once, after reading the whole request. A server stream's
+    replies arrive together: no delay between them, no replies followed by an error. A client stream matches only an
+    empty request (`new <Request>()`) or a single message: WireMock.Net decodes everything after the first frame header
+    as one message, so a second one fails the match and the client gets WireMock's 404 (`Unimplemented`). A
+    bidirectional call gets its reply only after the client finishes sending.
+  - Beyond that (a delay between replies, matching a client stream's messages, a back-and-forth bidirectional call),
+    check the current docs before deciding: WireMock.Net's (https://wiremock.org/dotnet/request-matching-protobuf/ and
+    its release notes; support may have grown), and WireMock (Java)'s gRPC extension (https://wiremock.org/docs/grpc/,
+    examples in https://github.com/wiremock/wiremock-grpc-demos), which matches any message of a client stream but
+    also sends one reply and answers a bidirectional call only after the client finishes. Moving to it means another
+    container, its own mapping format and descriptor files instead of the `.proto`. Ask the user before switching
+    servers or adding a fake gRPC service to the tests; until then stay on WireMock.Net and report the test that
+    couldn't be written.
 - An `AddExternalService` with a fixed URL (no parameter) can't be faked, and `ApiFixture` fails the session on
   purpose. Always use a parameter.
 
