@@ -1,5 +1,10 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
+using Google.Protobuf;
+using Google.Protobuf.Reflection;
+using Grpc.Core;
 using Microsoft.AspNetCore.WebUtilities;
 using WireMock.Admin.Mappings;
 using WireMock.Admin.Requests;
@@ -9,16 +14,19 @@ namespace Tests.Fixtures;
 
 public class WireMockFixture : FixtureBase
 {
+    // gRPC without TLS needs HTTP/2 from the first byte, which a port serving HTTP/1.1 can't offer: a second port.
+    private const int GrpcPort = 9090;
     private WireMockContainer _container = null!;
-    public string UrlForApi => ApiFixture.Mode == ApiHost.Container ? UrlForContainers : Url;
-    
-    private string Url => _container.GetPublicUrl().TrimEnd('/');
+    public string UrlForApi => ForApi(_container.GetPublicUrl());
+    public string GrpcUrlForApi => ForApi(_container.GetMappedPublicUrl(GrpcPort));
+
     // Containers on Aspire's network reach the host-published port through the Docker host alias.
-    private string UrlForContainers => new UriBuilder(Url) { Host = "host.docker.internal" }.Uri.ToString().TrimEnd('/');
+    private static string ForApi(string url) =>
+        (ApiFixture.Mode == ApiHost.Container ? new UriBuilder(url) { Host = "host.docker.internal" }.Uri.ToString() : url).TrimEnd('/');
     
     protected override async Task Initialize()
     {
-        _container = new WireMockContainerBuilder().Build();
+        _container = new WireMockContainerBuilder().AddUrl($"grpc://*:{GrpcPort}").Build();
         // Testcontainers waits for the port with no timeout; a lost port forward (Podman) would hang the session silently.
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         try
@@ -67,6 +75,66 @@ public class WireMockFixture : FixtureBase
         if(!string.IsNullOrWhiteSpace(mappingResponse.Error)) throw new InvalidOperationException(mappingResponse.Error);
     }
     
+    // A gRPC call to the RPC that takes this request (and returns these responses): a POST to /<package>.<Service>/<Method>,
+    // matched on the request fields that are set (none set: any request), answered with the response message (several for
+    // a server stream, sent together), or with a status alone (the grpc-status trailer, over HTTP 200).
+    public Task DefineGrpcMock(IMessage request, params IMessage[] responses) =>
+        DefineGrpcMock(GrpcMethod(request, responses.FirstOrDefault()), request, responses);
+    public Task DefineGrpcMock(IMessage request, StatusCode status) => DefineGrpcMock(GrpcMethod(request, null), request, [], status);
+
+    // For an RPC its message types don't tell apart: <Service>.Descriptor.FindMethodByName(...).
+    private Task DefineGrpcMock(MethodDescriptor method, IMessage request, IMessage[] responses, StatusCode status = StatusCode.OK)
+    {
+        // WireMock decodes the request with the .proto, linked into Tests at the path protoc gave it, and its C# type names.
+        var proto = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, method.File.Name));
+        return DefineMock(new MockedRequest()
+            {
+                Method = Method.Post,
+                Path = $"/{method.Service.FullName}/{method.Name}",
+                Configure = request.CalculateSize() == 0 ? null : r => r.WithBody(b => b.WithMatcher(m => m
+                    .WithName("ProtoBufMatcher")
+                    .WithPattern(proto)
+                    .WithProtoBufMessageType(method.InputType.ClrType.FullName)
+                    .WithContentMatcher(c => c.WithName("JsonPartialMatcher").WithPattern(ProtoJson.Format(request))))),
+            },
+            new MockedResponse()
+            {
+                StatusCode = 200,
+                Headers = [("Content-Type", "application/grpc")],
+                Configure = r => (responses.Length == 0 ? r : r.WithBodyAsBytes(GrpcFrames(responses)))
+                    .WithTrailingHeaders(new Dictionary<string, object> { ["grpc-status"] = ((int)status).ToString() })
+            });
+    }
+
+    // shortcut: looks in the request message's assembly, where Grpc.Tools puts the service next to its messages; pass the
+    // method when they come from another assembly.
+    private static MethodDescriptor GrpcMethod(IMessage request, IMessage? response)
+    {
+        var methods = request.GetType().Assembly.GetTypes()
+            .Select(t => t.GetProperty("Descriptor", BindingFlags.Public | BindingFlags.Static))
+            .Where(p => p?.PropertyType == typeof(ServiceDescriptor))
+            .SelectMany(p => ((ServiceDescriptor)p!.GetValue(null)!).Methods)
+            .Where(m => m.InputType == request.Descriptor && (response is null || m.OutputType == response.Descriptor))
+            .ToList();
+        return methods.Count == 1 ? methods[0] : throw new InvalidOperationException(
+            $"{methods.Count} RPCs take {request.Descriptor.FullName}{(response is null ? "" : $" and return {response.Descriptor.FullName}")}: pass the method to DefineGrpcMock.");
+    }
+
+    // The response body as gRPC frames, one per message: 0 (not compressed), the length big-endian, the message.
+    private static byte[] GrpcFrames(IMessage[] messages) => messages.SelectMany(m =>
+    {
+        var frame = new byte[5 + m.CalculateSize()];
+        BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(1), frame.Length - 5);
+        m.WriteTo(frame.AsSpan(5));
+        return frame;
+    }).ToArray();
+
+    // Protobuf JSON as WireMock's request matching reads it: the proto's field names, enums as numbers.
+    // shortcut: int64 fields (strings in protobuf JSON) and well-known types (Timestamp) are untested in request matching;
+    // check them when a contract uses one.
+    private static readonly JsonFormatter ProtoJson =
+        new(JsonFormatter.Settings.Default.WithPreserveProtoFieldNames(true).WithFormatEnumsAsIntegers(true));
+
     // What the API sent: for calls a stub can't match by the test's trace (background work, binary bodies), filter these
     // by a path or key the test owns.
     public async Task<IList<LogEntryModel>> GetRequestsAsync() => await _container.CreateWireMockAdminClient().GetRequestsAsync();

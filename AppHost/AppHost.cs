@@ -25,6 +25,9 @@ var kafka = builder.AddKafka("kafka")
 // What the API calls but doesn't own: just a URL, set per environment (Parameters:inventory-service-url - a test or stage
 // environment in a real API). The functional tests point it at WireMock.
 var inventoryService = builder.AddExternalService("inventory-service", builder.AddParameter("inventory-service-url"));
+// Its gRPC API, on a URL of its own (gRPC without TLS needs an HTTP/2-only port). The -grpc suffix gets it WireMock's
+// gRPC port in the tests.
+var inventoryServiceGrpc = builder.AddExternalService("inventory-service-grpc", builder.AddParameter("inventory-service-grpc-url"));
 
 // Opt-in, docker-compose style: `aspire run -- --ApiContainer true` runs the API from its published image instead of as
 // a local process. The functional tests turn it on for their Container mode and re-host the project for InProcess.
@@ -42,7 +45,8 @@ if (builder.Configuration.GetValue<bool>("ApiContainer"))
     );
 
     // Inside the container localhost is the container itself; this machine is behind the Docker host alias.
-    builder.Configuration["Parameters:inventory-service-url"] = builder.Configuration["Parameters:inventory-service-url"]?.Replace("//localhost:", "//host.docker.internal:");
+    foreach (var url in new[] { "Parameters:inventory-service-url", "Parameters:inventory-service-grpc-url" })
+        builder.Configuration[url] = builder.Configuration[url]?.Replace("//localhost:", "//host.docker.internal:");
 }
 else
 {
@@ -54,7 +58,8 @@ else
 }
 
 // Example only. A real API's third party lives outside its solution (think youtube.com); this repo ships a small one
-// so `aspire run` has something to call. appsettings.json points inventory-service-url at it (port from its launchSettings).
+// so `aspire run` has something to call. appsettings.json points inventory-service-url and inventory-service-grpc-url at it
+// (ports from its Kestrel endpoints).
 builder.AddDotnetProject("inventory-service-example", "../InventoryService/InventoryService.csproj");
 
 builder.Build().Run();
@@ -77,5 +82,6 @@ IResourceBuilder<T> Wire<T>(IResourceBuilder<T> api) where T : class, IResourceW
         .WithReference(ordersDb, "Database").WaitFor(ordersDb)
         .WaitFor(kafka)
         .WithEnvironment("InventoryService__BaseUrl", inventoryService)
+        .WithEnvironment("InventoryService__GrpcUrl", inventoryServiceGrpc)
         .WithHttpHealthCheck("/health");
 }

@@ -162,7 +162,8 @@ public class ApiFixture : AspireFixture<apphost::Projects.AppHost>
     foreach (var external in builder.Resources.OfType<ExternalServiceResource>())
     {
       var parameter = external.UrlParameter ?? throw new InvalidOperationException($"External service '{external.Name}' has a fixed URL the tests can't fake; give it a URL parameter.");
-      builder.Configuration[$"Parameters:{parameter.Name}"] = Wiremock.UrlForApi;
+      // A gRPC API (named <name>-grpc in the AppHost) gets WireMock's HTTP/2 port.
+      builder.Configuration[$"Parameters:{parameter.Name}"] = external.Name.EndsWith("-grpc") ? Wiremock.GrpcUrlForApi : Wiremock.UrlForApi;
     }
   }
 }

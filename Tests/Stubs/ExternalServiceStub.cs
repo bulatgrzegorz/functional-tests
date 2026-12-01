@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Google.Protobuf;
+using Grpc.Core;
 using OpenTelemetry;
 using Tests.Fixtures;
 using TUnit.Core.Interfaces;
@@ -25,4 +27,8 @@ public abstract class ExternalServiceStub : IAsyncInitializer
 
   protected Task DefineMock(WireMockFixture.MockedRequest request, WireMockFixture.MockedResponse response) =>
     WireMock.DefineMock(request, response);
+
+  // gRPC: the RPC that takes this request (and returns this response); the request's set fields are matched.
+  protected Task DefineGrpcMock(IMessage request, params IMessage[] responses) => WireMock.DefineGrpcMock(request, responses);
+  protected Task DefineGrpcMock(IMessage request, StatusCode status) => WireMock.DefineGrpcMock(request, status);
 }

@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+option csharp_namespace = "Inventory.Grpc";
+
+package inventory;
+
+// The inventory service's gRPC API, next to its REST one. The third party's contract: the API keeps this copy for its
+// client, the example InventoryService serves it, and the tests hand it to WireMock.
+service Reservations {
+  rpc Reserve (ReserveRequest) returns (ReserveReply);
+  rpc ListReservations (ListReservationsRequest) returns (stream ReserveReply);
+}
+
+message ReserveRequest {
+  string sku = 1;
+  int32 quantity = 2;
+}
+
+message ListReservationsRequest {
+  string sku = 1;
+}
+
+message ReserveReply {
+  string reservation_id = 1;
+}

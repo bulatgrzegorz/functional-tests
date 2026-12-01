@@ -3,6 +3,7 @@ using Npgsql;
 using Confluent.Kafka;
 using Confluent.Kafka.Extensions.Diagnostics;
 using Confluent.Kafka.Extensions.OpenTelemetry;
+using Inventory.Grpc;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Microsoft.AspNetCore.Mvc;
@@ -40,6 +41,10 @@ builder.Services.AddSingleton(new ProducerBuilder<Null, OrderCreated>(producerCo
 var inventoryServiceUrl = builder.Configuration.GetValue<string>("InventoryService:BaseUrl")!;
 builder.Services.AddHttpClient("InventoryService", client => { client.BaseAddress = new Uri(inventoryServiceUrl); });
 
+// Its gRPC API has its own URL: gRPC without TLS needs an HTTP/2-only port
+var inventoryGrpcUrl = builder.Configuration.GetValue<string>("InventoryService:GrpcUrl")!;
+builder.Services.AddGrpcClient<Reservations.ReservationsClient>(o => o.Address = new Uri(inventoryGrpcUrl));
+
 var app = builder.Build();
 
 app.Lifetime.ApplicationStopping.Register(() =>
@@ -53,13 +58,24 @@ app.MapPost("/api/orders", async (
     [FromBody] CreateOrderRequest request,
     [FromServices] NpgsqlConnection db,
     [FromServices] IProducer<Null, OrderCreated> kafka,
-    [FromServices] IHttpClientFactory httpClientFactory) =>
+    [FromServices] IHttpClientFactory httpClientFactory,
+    [FromServices] Reservations.ReservationsClient reservations) =>
 {
     var client = httpClientFactory.CreateClient("InventoryService");
     var response = await client.GetFromJsonAsync<InventoryResponse>($"/inventory/{request.Sku}");
     if (response is null || response.Inventory < request.Quantity)
     {
         return Results.UnprocessableEntity(new { Error = "Insufficient inventory" });
+    }
+
+    ReserveReply reservation;
+    try
+    {
+        reservation = await reservations.ReserveAsync(new ReserveRequest { Sku = request.Sku, Quantity = request.Quantity });
+    }
+    catch (Grpc.Core.RpcException e) when (e.StatusCode == Grpc.Core.StatusCode.FailedPrecondition)
+    {
+        return Results.UnprocessableEntity(new { Error = "Stock reservation refused" });
     }
 
     await db.OpenAsync();
@@ -70,13 +86,23 @@ app.MapPost("/api/orders", async (
     
     await kafka.ProduceAsync("orders-topic", new Message<Null, OrderCreated>(){Value = new OrderCreated(request.Sku, request.Quantity)});
 
-    return Results.Ok(new CreateOrderResponse("Order created"));
+    return Results.Ok(new CreateOrderResponse("Order created", reservation.ReservationId));
+});
+
+// The inventory streams a SKU's reservations (gRPC server streaming); the API returns them as one list.
+app.MapGet("/api/reservations/{sku}", async (string sku, [FromServices] Reservations.ReservationsClient reservations, CancellationToken cancellation) =>
+{
+    using var call = reservations.ListReservations(new ListReservationsRequest { Sku = sku }, cancellationToken: cancellation);
+    var ids = new List<string>();
+    
+    while (await call.ResponseStream.MoveNext(cancellation)) ids.Add(call.ResponseStream.Current.ReservationId);
+    return Results.Ok(ids);
 });
 
 app.Run();
 
 public record CreateOrderRequest(string Sku, int Quantity);
-public record CreateOrderResponse(string Message);
+public record CreateOrderResponse(string Message, string ReservationId);
 public record InventoryResponse(int Inventory);
 public record OrderCreated(string Sku, int Quantity);
 

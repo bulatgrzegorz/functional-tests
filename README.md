@@ -38,7 +38,7 @@ dotnet run --project AppHost -- --ApiContainer true   # or: aspire run --apphost
 
 On every run the AppHost first builds the image (`dotnet publish -t:PublishContainer`, no Dockerfile needed) and then starts it on the same `localhost:5160`. If you have a Dockerfile, replace the body of `ApiContainer()` in `AppHost.cs` with `builder.AddDockerfile("api", "../Api")`. Each build moves the `api:latest` tag to the new image and leaves the previous one untagged (about 400 MB). `docker image prune` (or `podman image prune`) removes them.
 
-The inventory service is a third party, so the API only knows its URL (`Parameters:inventory-service-url`). In a real API that is a test or stage environment. Here it points at `InventoryService/`, a small example service the AppHost also starts, so `aspire run` works on a laptop. It reports 100 for `SKU-001`, 0 for `SKU-002` and 5 for anything else.
+The inventory service is a third party, so the API only knows its URL (`Parameters:inventory-service-url`). In a real API that is a test or stage environment. Here it points at `InventoryService/`, a small example service the AppHost also starts, so `aspire run` works on a laptop. It reports 100 for `SKU-001`, 0 for `SKU-002` and 5 for anything else. Its gRPC API (`Parameters:inventory-service-grpc-url`, a port of its own because gRPC without TLS needs HTTP/2 only) grants every stock reservation. In the tests WireMock fakes both.
 
 ---
 
@@ -280,7 +280,7 @@ AppHost/
   AppHost.cs                  the system, used by aspire run and by the tests
   Database/orders.sql         schema, applied when postgres starts
 Api/
-  Program.cs                  POST /api/orders, /health
+  Program.cs                  POST /api/orders, GET /api/reservations/{sku}, /health
 InventoryService/
   Program.cs                  example third party for aspire run (a real API calls an outside URL)
 Tests/

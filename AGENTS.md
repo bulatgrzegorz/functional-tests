@@ -94,6 +94,7 @@ dotnet build Tests/Tests.csproj
 - **Per-Test Isolation**: TUnit opens a `test case` span per test, each in its own trace
 - **Shared Infrastructure**: Leverage PerTestSession sharing to reuse containers across tests
 - **Stubs & Mocks**: Use WireMock for external service stubbing; trace-scoped via `traceparent` header. For a call the API makes outside the test's trace (a queue, a scheduled job), set `MatchTrace = false` on a path the test owns and assert on `WireMockFixture.GetRequestsAsync()`
+- **gRPC stubs**: in an `ExternalServiceStub`, `DefineGrpcMock(request, response)` (a server stream: several responses, sent together) or `DefineGrpcMock(request, status)` with the API's generated messages: the RPC is the one taking that request (and returning that response), and the request's set fields are matched (unset ones match anything). WireMock serves gRPC on its own HTTP/2 port and decodes requests with the `.proto`, so link it into `Tests/` at its path in the API project (see `Tests.csproj`)
 - Use **TUnit assertions**: `await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK)`
 
 ### OpenTelemetry & Observability
@@ -109,8 +110,9 @@ dotnet build Tests/Tests.csproj
 - **AppHost/**: Aspire AppHost - the single source of truth for the system
   - PostgreSQL + `ordersdb` (schema in `Database/orders.sql`), Kafka (+ `orders-topic` created on ResourceReady)
   - Third-party APIs as `AddExternalService(name, <name>-url parameter)`: a test/stage URL per environment, WireMock in the tests. `InventoryService/` is an example third party only, started by the AppHost so `aspire run` has something to call (`AppHost/appsettings.json` points `inventory-service-url` at it); a real API has no such project
-  - Binds resources to the API's config keys (`ConnectionStrings__Database`, `Kafka__ConnectionString`, `InventoryService__BaseUrl`)
-- **Api/**: Minimal .NET API with POST `/api/orders` and `/health`
+  - A third party's gRPC API is a separate `AddExternalService` named `<name>-grpc` (gRPC without TLS needs an HTTP/2-only port, so its own URL); the suffix gets it WireMock's gRPC port in the tests
+  - Binds resources to the API's config keys (`ConnectionStrings__Database`, `Kafka__ConnectionString`, `InventoryService__BaseUrl`, `InventoryService__GrpcUrl`)
+- **Api/**: Minimal .NET API with POST `/api/orders` (inventory over REST, a stock reservation over gRPC, `Protos/inventory.proto`), GET `/api/reservations/{sku}` (a gRPC server stream) and `/health`
 - **Tests/**: Functional test suite, an overlay on the AppHost
   - `ApiFixture.cs`: `AspireFixture<AppHost>` - only what differs in a test: every external service pointed at WireMock, dashboard OTLP, API host; local-only apps removed (`LocalOnlyApps`); every container session-only (no persistence, fixed name or named volume, so `aspire run`'s data is never touched); one-shot resources not waited for; the in-process API started once and waited for on `HealthPath`; a test's auth on its own `HttpClient` (`ApiClient(token, scheme)`, no cookies on the shared handler)
   - `Fixtures/ApiHosts.cs`: re-hosts the AppHost's `api` in-process by replaying its environment callbacks; Container mode passes `--ApiContainer=true` to the AppHost instead
@@ -125,7 +127,7 @@ dotnet build Tests/Tests.csproj
 - **Aspire** (via the AppHost) runs PostgreSQL, Kafka and the API; change infrastructure in `AppHost.cs`, not in the tests
 - **Testcontainers** run what the tests own: WireMock (fakes for third parties) and the reused Aspire Dashboard
 - **API hosts** (`ApiHost` in `Tests/appsettings.json`, or `TESTS_API_HOST`): `Aspire` launched like `aspire run`; `InProcess` via WebApplicationFactory; `Container` as the published image on Aspire's network, run as Development like the project
-- A new third party needs no test wiring: `ApiFixture` points every `ExternalServiceResource` URL parameter at WireMock. Add an `ExternalServiceStub` for its mocks and inject it into `ApiFixture` with `ClassDataSource`. An external service with a fixed URL (no parameter) fails the session fast
+- A new third party needs no test wiring: `ApiFixture` points every `ExternalServiceResource` URL parameter at WireMock (a `-grpc` one at its gRPC port). Add an `ExternalServiceStub` for its mocks and inject it into `ApiFixture` with `ClassDataSource`. An external service with a fixed URL (no parameter) fails the session fast
 
 ### Parallel Test Isolation
 - Each test runs in its own trace (TUnit `test case` span)
