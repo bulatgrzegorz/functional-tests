@@ -85,8 +85,9 @@ by WireMock through the reference's `ApiFixture`. No per-service test wiring is 
     fails.
   - Stub: `DefineGrpcMock(new <Request> { ... }, new <Reply> { ... })` with the API's generated messages, several
     replies for a server stream, or `DefineGrpcMock(request, StatusCode.<Code>)` for an error. The RPC is the one
-    taking that request (and returning that reply) in the request's assembly. When two RPCs share those types, or the
-    messages come from another assembly (a contracts package), name it:
+    taking that request (and returning that reply) among the services of the messages' `.proto` files. When two RPCs
+    share those types, or the service is in another `.proto` than both (`google.protobuf.Empty` in, a status out),
+    name it:
     `WireMock.DefineGrpcMock(<Service>.Descriptor.FindMethodByName("<Method>"), request, [replies])`.
   - Matching: only the request fields that are set; unset ones match anything, so a field can't be matched against its
     default (`0`, `""`), and `new <Request>()` matches any call. Replies go as raw gRPC frames, so any reply type works.

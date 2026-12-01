@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using System.Reflection;
 using System.Text.Json;
 using Google.Protobuf;
 using Google.Protobuf.Reflection;
@@ -82,7 +81,17 @@ public class WireMockFixture : FixtureBase
         DefineGrpcMock(GrpcMethod(request, responses.FirstOrDefault()), request, responses);
     public Task DefineGrpcMock(IMessage request, StatusCode status) => DefineGrpcMock(GrpcMethod(request, null), request, [], status);
 
-    // For an RPC its message types don't tell apart: <Service>.Descriptor.FindMethodByName(...).
+    // Names the RPC itself, for when its messages don't identify it: two RPCs with the same request and reply types, or a
+    // service in another .proto than both messages (google.protobuf.Empty in). From a stub, look the RPC up once by its
+    // name in the .proto, and pass it to each mock of that RPC:
+    //
+    //   private static readonly MethodDescriptor Reserve = Reservations.Descriptor.FindMethodByName("Reserve");
+    //
+    //   public Task SetupReservation(string sku, string reservationId) =>
+    //       WireMock.DefineGrpcMock(Reserve, new ReserveRequest { Sku = sku }, [new ReserveReply { ReservationId = reservationId }]);
+    //
+    //   public Task SetupReservationRefused(string sku) =>
+    //       WireMock.DefineGrpcMock(Reserve, new ReserveRequest { Sku = sku }, [], StatusCode.FailedPrecondition);
     private Task DefineGrpcMock(MethodDescriptor method, IMessage request, IMessage[] responses, StatusCode status = StatusCode.OK)
     {
         // WireMock decodes the request with the .proto, linked into Tests at the path protoc gave it, and its C# type names.
@@ -106,28 +115,48 @@ public class WireMockFixture : FixtureBase
             });
     }
 
-    // shortcut: looks in the request message's assembly, where Grpc.Tools puts the service next to its messages; pass the
-    // method when they come from another assembly.
+    // The RPC taking this request (and returning this reply), from the services of the .proto files the messages come from.
+    // shortcut: misses a service in another .proto than both messages (google.protobuf.Empty in, status only); pass the
+    // method then.
     private static MethodDescriptor GrpcMethod(IMessage request, IMessage? response)
     {
-        var methods = request.GetType().Assembly.GetTypes()
-            .Select(t => t.GetProperty("Descriptor", BindingFlags.Public | BindingFlags.Static))
-            .Where(p => p?.PropertyType == typeof(ServiceDescriptor))
-            .SelectMany(p => ((ServiceDescriptor)p!.GetValue(null)!).Methods)
-            .Where(m => m.InputType == request.Descriptor && (response is null || m.OutputType == response.Descriptor))
+        var methods = new[]
+            {
+                request.Descriptor.File, 
+                response?.Descriptor.File
+            }.OfType<FileDescriptor>()
+            .Distinct()
+            .SelectMany(f => f.Services)
+            .SelectMany(s => s.Methods)
+            .Where(m => 
+                m.InputType == request.Descriptor && 
+                (response is null || m.OutputType == response.Descriptor))
             .ToList();
-        return methods.Count == 1 ? methods[0] : throw new InvalidOperationException(
+        
+        return methods.Count == 1 ? 
+            methods[0] : 
+            throw new InvalidOperationException(
             $"{methods.Count} RPCs take {request.Descriptor.FullName}{(response is null ? "" : $" and return {response.Descriptor.FullName}")}: pass the method to DefineGrpcMock.");
     }
 
-    // The response body as gRPC frames, one per message: 0 (not compressed), the length big-endian, the message.
-    private static byte[] GrpcFrames(IMessage[] messages) => messages.SelectMany(m =>
-    {
-        var frame = new byte[5 + m.CalculateSize()];
-        BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(1), frame.Length - 5);
-        m.WriteTo(frame.AsSpan(5));
-        return frame;
-    }).ToArray();
+    // The HTTP body of a gRPC reply, built here so WireMock sends it byte for byte. gRPC puts each message in a frame:
+    //
+    //   [0]            1 byte   compressed flag: 0, not compressed
+    //   [1..4]         4 bytes  message length, big-endian
+    //   [5..5+length]           the message, protobuf-encoded
+    //
+    // The frames go back to back: one for a unary reply, one per message of a server stream, none for a status alone.
+    // The call's status isn't in the body: it's the grpc-status trailer, sent after it.
+    private static byte[] GrpcFrames(IMessage[] messages) =>
+    [
+        .. messages.SelectMany(m =>
+        {
+            var frame = new byte[5 + m.CalculateSize()];
+            BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(1), frame.Length - 5);
+            m.WriteTo(frame.AsSpan(5));
+            return frame;
+        })
+    ];
 
     // Protobuf JSON as WireMock's request matching reads it: the proto's field names, enums as numbers.
     // shortcut: int64 fields (strings in protobuf JSON) and well-known types (Timestamp) are untested in request matching;
