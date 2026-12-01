@@ -267,7 +267,7 @@ footer span { font: 1.2rem var(--serif); }
 .editor { min-width: 0; overflow: hidden; border: 1px solid #2d4f42; border-radius: 8px; background: #0d211a; }
 .editor-tab { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 9px 16px; border-bottom: 2px solid #f6c18a; background: #142e25; font: .85rem var(--mono); }
 .lang { padding: 1px 5px; border-radius: 3px; background: #7b5ea7; color: white; font: 700 .68rem var(--mono); }
-.editor pre { min-height: 30.5em; margin: 0; padding: 16px 18px; overflow-x: auto; color: #e6ece3; font: .78rem/1.65 var(--mono); }
+.editor pre { min-height: calc(21 * 1.65em + 32px); /* the longest snippet, so the window doesn't jump */ margin: 0; padding: 16px 18px; overflow-x: auto; color: #e6ece3; font: .78rem/1.65 var(--mono); }
 .editor .k { color: #ef9f76; }
 .editor .t { color: #8fd3c1; }
 .editor .f { color: #f6d39b; }

@@ -272,14 +272,17 @@ function setupStory() {
       code: `[Test]
 public async Task CreatesOrder()
 {
+  // Arrange
   var inventory = Substitute.For<IInventoryClient>();
   inventory.GetStock("SKU-1").Returns(100);
   var orders = Substitute.For<IOrderRepository>();
   var producer = Substitute.For<IOrderProducer>();
   var service = new OrderService(inventory, orders, producer);
 
+  // Act
   await service.CreateOrder("SKU-1", 25);
 
+  // Assert
   await orders.Received(1).Insert("SKU-1", 25);
   await producer.Received(1).Publish(Arg.Any<OrderCreated>());
 }`,
@@ -295,6 +298,7 @@ public async Task CreatesOrder()
       code: `[Test]
 public async Task CreatesOrder()
 {
+  // Arrange
   var app = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
     web.ConfigureTestServices(services =>
     {
@@ -303,9 +307,11 @@ public async Task CreatesOrder()
       services.AddSingleton<IOrderRepository, InMemoryOrders>();
     }));
 
+  // Act
   var response = await app.CreateClient()
     .PostAsJsonAsync("/api/orders", new { Sku = "SKU-1", Quantity = 25 });
 
+  // Assert
   await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
   var orders = app.Services.GetRequiredService<IOrderRepository>();
   await Assert.That(await orders.GetAll()).HasCount(1);
@@ -322,13 +328,16 @@ public async Task CreatesOrder()
       code: `[Test]
 public async Task Should_PublishKafkaMessage_When_OrderIsCreated()
 {
+  // Arrange
   using var kafka = App.KafkaClient("orders-topic");
   var sku = IdGenerator.GetStringId();
   await App.InventoryStub.SetupInventory(sku, new InventoryResponse(100));
 
+  // Act
   var response = await App.ApiClient().PostOrder(sku, 25);
-  await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
 
+  // Assert
+  await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
   var hasMessage = kafka.ConsumeForCurrentTrace(TimeSpan.FromSeconds(10), out var message);
   await Assert.That(hasMessage).IsTrue();
   await Assert.That(message!.Sku).IsEqualTo(sku);
