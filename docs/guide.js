@@ -65,7 +65,7 @@ function setupParallelFlow() {
       'The API publishes two OrderCreated records. B’s record lands in the topic first.',
       'Both consumers read the first record. Its trace ID is bb23.',
       traced ? 'B keeps its own event. A skips bb23 and reads the next record.' :
-        'Both body assertions pass. Test A used B’s event and never checked its own.',
+        'Both body assertions pass. Test A checked B’s event and never even saw its own.',
       'A keeps aa10. Each test can now check the SKU and quantity on its own record.'
     ];
     const titles = ['Two orders', 'Database writes', 'Kafka publish', 'First read',
@@ -131,9 +131,9 @@ function showHost() {
   byId('apphost').classList.toggle('test-mode', test);
   const host = test ? selection('apihost') : 'aspire';
   const [source, url, note] = {
-    aspire: ['Api.csproj', 'http://localhost:…', 'The API runs as its own process, as aspire run starts it.'],
+    aspire: ['Api.csproj', 'http://localhost:…', 'The API runs as its own process, just like aspire run starts it.'],
     inprocess: ['test process', 'in-memory', 'The API runs inside the test process, so its breakpoints hit while you debug a test.'],
-    container: ['api:latest image', 'http://localhost:…', 'The API runs from its published image, the artifact you ship.']
+    container: ['api:latest image', 'http://localhost:…', 'The API runs from its published image, the same artifact you ship.']
   }[host];
   const cell = byId('api-source');
   if (cell.textContent !== source && !reducedMotion.matches) cell.animate([{ opacity: 0, transform: 'translateY(-6px)' }, {}], 350);
@@ -152,8 +152,8 @@ function setupTraceView() {
   const step = byId('trace-run-step');
   const lines = [...byId('trace-code').querySelectorAll('[data-line]')];
   const test = 'Should_PublishKafkaMessage_When_OrderIsCreated';
-  const joins = 'ASP.NET Core reads traceparent, so the API’s spans land in this test’s trace. The API has no test code.';
-  const calls = 'The call is a span with its request and response bodies. It sends the test’s traceparent header.';
+  const joins = 'ASP.NET Core reads traceparent, so the API’s spans land in this test’s trace. The API doesn’t even know it’s in a test.';
+  const calls = 'The call is a span, with its request and response bodies on it. It also sends the test’s traceparent header.';
   const starts = 'TUnit opens one trace for the test and names it after the test method.';
   // Times are % of the passing run. Span: [start, length, depth, name, service, status]. Event: [at, title, note].
   const runs = {
@@ -180,7 +180,7 @@ function setupTraceView() {
       events: [[0, 'Test starts', starts], [4, 'The test calls the API', calls], [6, 'The API joins the trace', joins],
         [8, 'WireMock answers 404', 'No stub matches this test’s trace ID. The API throws before it reaches PostgreSQL or Kafka.'],
         [34, 'Assertion fails', 'Expected 200 OK, got 500. The red spans lead straight to the inventory call.'],
-        [40, 'Test failed', 'The trace shows which call broke and why. No log search across services.']]
+        [40, 'Test failed', 'The trace shows which call broke and why. No digging through the logs of three services.']]
     }
   };
   const speed = .025; // % of the run per millisecond
@@ -284,8 +284,8 @@ public async Task CreatesOrder()
   await producer.Received(1).Publish(Arg.Any<OrderCreated>());
 }`,
       broken: ['OrderService', 'IOrderRepository', 'Insert'],
-      passes: 'Passes in 2 ms. No SQL ran, nothing was serialized, no topic was written.',
-      breaks: 'Does not compile: OrderService and IOrderRepository were renamed. The behavior did not change.',
+      passes: 'Passes in 2 ms. No SQL ran, nothing got serialized, nothing reached a topic.',
+      breaks: 'Doesn’t compile: OrderService and IOrderRepository got renamed. The behavior didn’t change at all.',
       real: [['Inventory API', 'mock'], ['Database', 'mock'], ['Message broker', 'mock'], ['Parallel requests', 'not tested']],
       title: 'Fast, and it tests your mocks.',
       points: ['SQL, JSON and the topic never run', 'Knows class names and call order', 'One call at a time']
@@ -311,10 +311,10 @@ public async Task CreatesOrder()
   await Assert.That(await orders.GetAll()).HasCount(1);
 }`,
       broken: ['IOrderRepository', 'InMemoryOrders', 'GetAll'],
-      passes: 'Passes. The HTTP pipeline ran, against fakes registered inside the app.',
-      breaks: 'Does not compile: IOrderRepository is now IOrderStore. The behavior did not change.',
+      passes: 'Passes. The HTTP pipeline ran, but against fakes registered inside the app.',
+      breaks: 'Doesn’t compile: IOrderRepository is now IOrderStore. The behavior didn’t change at all.',
       real: [['Inventory API', 'fake in DI'], ['Database', 'in memory'], ['Message broker', 'in memory'], ['Parallel requests', 'one at a time']],
-      title: 'Closer, still wired by hand.',
+      title: 'Closer, but still wired by hand.',
       points: ['Swaps services inside the app', 'Fakes behave unlike PostgreSQL and Kafka', 'Its setup is a second copy of the system']
     },
     functional: {
@@ -335,7 +335,7 @@ public async Task Should_PublishKafkaMessage_When_OrderIsCreated()
 }`,
       broken: [],
       passes: 'Passes against PostgreSQL, Kafka and WireMock, in its own trace.',
-      breaks: 'Still passes: same request, same response, same Kafka event.',
+      breaks: 'Still passes. Same request, same response, same Kafka event.',
       real: [['Inventory API', 'WireMock, over HTTP', true], ['Database', 'PostgreSQL', true], ['Message broker', 'Kafka', true], ['Parallel requests', 'yes, a trace each', true]],
       title: 'A black box: only results count.',
       points: ['HTTP in; response and Kafka event out', 'The real system, from the AppHost', 'Breaks only when behavior changes'],
@@ -386,7 +386,7 @@ public async Task Should_PublishKafkaMessage_When_OrderIsCreated()
     verdict.className = 'verdict-line ' + (refactored && !step.good ? 'fail' : 'pass');
     note.classList.toggle('landed', refactored);
     note.innerHTML = refactored ? '<b>Refactor</b>OrderService → CreateOrderHandler, IOrderRepository → IOrderStore. Same HTTP contract, same event.' :
-      'Next: a refactor renames two of the API’s internal types. Its behavior stays the same.';
+      'Next up: a refactor renames two of the API’s internal types. Nothing changes from the outside.';
   }
 
   // A pause after the last line, then the same refactor lands on every kind of test.
@@ -463,7 +463,7 @@ setupPlayback(byId('seal-loop'));
 setupPlayback(byId('trace-sequence'), byId('seq-replay'));
 
 // Presenter remotes send PageDown/PageUp: move one section at a time, skipping form controls that use the keys.
-const stops = [document.body, ...document.querySelectorAll('.story, .essence, .essence-foot, .chapter, .seq-lab, .run-local')];
+const stops = [document.body, ...document.querySelectorAll('.spectrum, .story, .essence, .essence-foot, .context, .chapter, .seq-lab, .run-local')];
 addEventListener('keydown', event => {
   const direction = { PageDown: 1, PageUp: -1, ArrowRight: 1, ArrowLeft: -1 }[event.key];
   if (!direction || event.altKey || event.metaKey || event.target.closest?.('input, select, textarea')) return;

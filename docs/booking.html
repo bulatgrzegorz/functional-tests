@@ -24,6 +24,7 @@
   .section { padding-block: clamp(44px, 5vw, 76px); border-top: 1px solid var(--rule); }
   .section > h2 { max-width: 16ch; }
   .section > p { max-width: 64ch; color: var(--muted); font-size: 1.04rem; line-height: 1.57; }
+  .section > p + p { margin-top: 14px; }
   .runs { list-style: none; padding: 0; margin: 28px 0 0; border-bottom: 1px solid var(--rule); }
   .runs li { display: grid; grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 2fr); gap: 10px 26px; align-items: center; padding: 15px 0; border-top: 1px solid var(--rule); }
   .runs a { font-weight: 600; }
@@ -103,7 +104,7 @@
       <div class="intro">
         <p class="eyebrow">Case study · booking-microservices</p>
         <h1>Green CI.<br> <em>Four bugs.</em></h1>
-        <p class="lead"><a href="https://github.com/meysamhadeli/booking-microservices">booking-microservices</a> is a .NET sample of four services on Aspire, with 41 tests and a green CI on the commit we forked. We added functional tests that start the whole product, empty, as <code>aspire run</code> does. The first run never got past startup.</p>
+        <p class="lead"><a href="https://github.com/meysamhadeli/booking-microservices">booking-microservices</a> is a .NET sample of four services on Aspire, with 41 tests and a green CI on the commit I forked. I added functional tests that start the whole product, empty, the same way <code>aspire run</code> does. The very first run never got past startup.</p>
         <div class="hero-links">
           <a class="primary" href="https://github.com/bulatgrzegorz/booking-microservices/pull/1">Read the pull request</a>
           <a href="#runs">Follow the runs</a>
@@ -135,7 +136,8 @@
       <section class="section" aria-labelledby="added-heading">
         <p class="eyebrow">What the migration added</p>
         <h2 id="added-heading">The whole product, <em>in every test.</em></h2>
-        <p>We ran our <a href="https://github.com/bulatgrzegorz/functional-tests/tree/main/skills/add-functional-tests">add-functional-tests</a> skill on a fork. It extended the repo's Aspire AppHost and moved it from Aspire 13.1 to 17. It also wired each service to its peers through Aspire endpoints instead of fixed <code>localhost</code> ports, and added a TUnit project with four tests: health, a user registration and two booking journeys. Nothing is faked: the product calls no API outside itself, so WireMock had nothing to stand in for. Every run starts PostgreSQL, MongoDB, EventStoreDB and RabbitMQ empty, and every test is one trace across all four services.</p>
+        <p>I ran my <a href="https://github.com/bulatgrzegorz/functional-tests/tree/main/skills/add-functional-tests">add-functional-tests</a> skill on a fork. It extended the repo's Aspire AppHost and moved it from Aspire 13.1 to 17, wired each service to its peers through Aspire endpoints instead of fixed <code>localhost</code> ports, and added a TUnit project with four tests: health, a user registration and two booking journeys.</p>
+        <p>Nothing is faked this time. The product doesn't call any API outside itself, so WireMock had nothing to stand in for. Every run starts PostgreSQL, MongoDB, EventStoreDB and RabbitMQ empty, and every test is one trace across all four services.</p>
         <div class="table-scroll">
           <table class="modes-table">
             <thead><tr><th>Test mode</th><th>Booking runs as</th><th>Identity, Flight, Passenger</th><th>Final result</th></tr></thead>
@@ -151,23 +153,23 @@
       <section class="section" id="runs" aria-labelledby="runs-heading">
         <p class="eyebrow">Five commits, one run each</p>
         <h2 id="runs-heading">Each fix showed <em>the next bug.</em></h2>
-        <p>The pull request keeps the order the tests surfaced the bugs: the tests first, then one commit per fix. Each row is a run of the four tests at that commit, in Aspire mode.</p>
+        <p>The pull request keeps the bugs in the order the tests found them: the tests first, then one commit per fix. Each row below is a run of the four tests at that commit, in Aspire mode.</p>
         <ol class="runs">
           <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/db36a4c73d1cd8cf0abf61d37b18d255cc357a43">Add functional tests</a><small>db36a4c</small></div>
             <div class="dots" aria-label="0 of 4 passed"><i></i><i></i><i></i><i></i><b>0 / 4</b></div>
-            <p>Identity exits on its first start. The application never comes up, and every test times out after 180 s. <a href="#identity">Bug 1</a></p></li>
+            <p>Identity exits on its very first start. The application never comes up, and every test times out after 180 s. <a href="#identity">Bug 1</a></p></li>
           <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/e2b769d8c55d18ac014e4349f16fb773c2f0abbc">Identity: seed once Wolverine has started</a><small>e2b769d</small></div>
             <div class="dots" aria-label="1 of 4 passed"><i class="ok"></i><i></i><i></i><i></i><b>1 / 4</b></div>
-            <p>Three failures at once: a passenger Passenger can't read, a <code>BookingCreated</code> without an id, and a 401 from register-user. The logs hold 34 "Could not resolve internal command type" errors. <a href="#queue">Bug 2</a></p></li>
+            <p>Three failures at once: a passenger that Passenger itself can't read, a <code>BookingCreated</code> without an id, and a 401 from register-user. On top of that, 34 "Could not resolve internal command type" errors in the logs. <a href="#queue">Bug 2</a></p></li>
           <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/00cf924d3a4f14355215f1c56937c9c0ce202c12">Keep internal commands on each service's local queue</a><small>00cf924</small></div>
             <div class="dots" aria-label="1 of 4 passed"><i class="ok"></i><i></i><i></i><i></i><b>1 / 4</b></div>
-            <p>Passengers are readable, so both bookings run. One answers 500 and the other publishes the empty id. <a href="#booking-id">Bug 3</a></p></li>
+            <p>Passengers are readable now, so both bookings run. One answers 500, the other publishes the empty id. <a href="#booking-id">Bug 3</a></p></li>
           <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/1a09110855600f93fc51657d502f23aa366de6c8">Booking: give BookingCreatedDomainEvent its booking's id</a><small>1a09110</small></div>
             <div class="dots" aria-label="3 of 4 passed"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i></i><b>3 / 4</b></div>
             <p>Both booking journeys pass. Registering a user still answers 401. <a href="#register">Bug 4</a></p></li>
           <li><div><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/ad0a496337735a4f7d71d0380c34fe6cf43a7cfe">Identity: accept its own bearer tokens on register-user</a><small>ad0a496</small></div>
             <div class="dots" aria-label="4 of 4 passed"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><b>4 / 4</b></div>
-            <p>Green in all three modes. The journeys now register their passengers through Identity instead of playing its part on the broker.</p></li>
+            <p>Green in all three modes 🔥 And the journeys now register their passengers through Identity, instead of playing its part on the broker.</p></li>
         </ol>
       </section>
     </div>
@@ -182,8 +184,9 @@
           <div class="heading">
             <p class="eyebrow">Bug 1 · Identity · startup</p>
             <h2>Crashes once,<br> <em>then never again.</em></h2>
-            <p>On an empty database Identity exits during startup. Its seeder runs inside <code>UseMigration</code>, before <code>app.Run()</code>. It saves the two seed users, then publishes <code>UserCreated</code> for each one through Wolverine, which hasn't started yet. On the next start the users exist, the seeder publishes nothing, and Identity runs. So every developer meets the crash once, on their first <code>aspire run</code>, and a restart makes it go away. The seed users never reach Passenger.</p>
-            <p class="answer"><strong>Why the repo's tests missed it</strong>Griffin's seed manager runs seeders only outside the <code>test</code> environment, and the repo's tests run in <code>test</code>. They seed their own users after the host has started. Nothing ever ran the real seeder on an empty database.</p>
+            <p>On an empty database Identity exits during startup. Its seeder runs inside <code>UseMigration</code>, before <code>app.Run()</code>. It saves the two seed users, then publishes <code>UserCreated</code> for each of them through Wolverine. Which hasn't started yet.</p>
+            <p>On the next start the users already exist, the seeder publishes nothing, and Identity runs just fine. So every developer meets this crash exactly once, on their first <code>aspire run</code>, and a restart makes it go away. Easy to shrug off, right? Except the seed users never reach Passenger.</p>
+            <p class="answer"><strong>Why the repo's tests missed it</strong>Griffin's seed manager runs seeders only outside the <code>test</code> environment, and the repo's tests run in <code>test</code>. They seed their own users, after the host has started. So nothing ever ran the real seeder on an empty database.</p>
           </div>
           <div class="support">
             <h3>What made it visible</h3>
@@ -230,14 +233,15 @@
           <div class="heading">
             <p class="eyebrow">Bug 2 · Every service · messaging</p>
             <h2>Four services,<br> <em>one queue.</em></h2>
-            <p>Each service copies its writes into its Mongo read model through internal commands, all sent as Griffin's single <code>DurableInternalCommand</code> type. Wolverine handled each command on the service's local queue. Through conventional RabbitMQ routing, it also sent a copy to one queue named after the type, and all four services consume that queue. A copy that lands in another service fails there and ends in the dead-letter queue. A copy that lands back in its owner runs a second time.</p>
-            <p>Passenger's projection checks whether the passenger exists, then inserts. When it runs twice at once, both runs insert. From then on, <code>GetPassengerById</code>'s <code>SingleOrDefault</code> answers 500 for that passenger, so they can never book.</p>
-            <p class="answer"><strong>Why the repo's tests missed it</strong>In the <code>test</code> environment Griffin replaces every external transport with a stub (<code>StubAllExternalTransports()</code>), and each service's tests start only that service. The shared queue exists only when more than one service runs against the same broker.</p>
+            <p>Each service copies its writes into its Mongo read model through internal commands, all sent as Griffin's single <code>DurableInternalCommand</code> type. Wolverine handled each command on the service's local queue, as expected. But through conventional RabbitMQ routing it also sent a copy to one queue named after the type. And all four services consume that queue.</p>
+            <p>A copy that lands in another service fails there and ends up in the dead-letter queue. A copy that lands back in its owner runs a second time.</p>
+            <p>Passenger's projection checks whether the passenger exists, and inserts it if not. Run it twice at once, and both runs insert. From then on <code>GetPassengerById</code>'s <code>SingleOrDefault</code> answers 500 for that passenger, so they can never book anything.</p>
+            <p class="answer"><strong>Why the repo's tests missed it</strong>In the <code>test</code> environment Griffin replaces every external transport with a stub (<code>StubAllExternalTransports()</code>), and each service's tests start only that one service. The shared queue shows up only when more than one service runs against the same broker.</p>
           </div>
           <div class="support">
             <h3>What made it visible</h3>
-            <p>The product's own services run together on one RabbitMQ, and each test is one trace, so the second delivery shows up next to the first.</p>
-            <p class="links"><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/00cf924d3a4f14355215f1c56937c9c0ce202c12">The fix</a>: an explicit route that keeps <code>DurableInternalCommand</code> on each service's own durable local queue, set from ServiceDefaults. Its lasting home is Griffin. · <a href="https://github.com/meysamhadeli/Griffin/blob/1c0c9242ca49082755a738b9300927659c0fedbc/src/Wolverine/Extensions.cs#L54-L72">Griffin's routing</a></p>
+            <p>The product's own services run together on one RabbitMQ, and each test is one trace, so the second delivery shows up right next to the first.</p>
+            <p class="links"><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/00cf924d3a4f14355215f1c56937c9c0ce202c12">The fix</a>: an explicit route that keeps <code>DurableInternalCommand</code> on each service's own durable local queue, set from ServiceDefaults. Its proper home is Griffin, though. · <a href="https://github.com/meysamhadeli/Griffin/blob/1c0c9242ca49082755a738b9300927659c0fedbc/src/Wolverine/Extensions.cs#L54-L72">Griffin's routing</a></p>
           </div>
         </div>
         <div class="order-lab">
@@ -264,7 +268,7 @@
           <div class="plate"><span>Another service's log</span><code>identity-service</code></div>
 <pre class="code"><code><span class="failed">System.InvalidOperationException: Could not resolve internal command type
   'Passenger.Passengers.Features.CompletingRegisterPassenger.V1.CompleteRegisterPassengerMongoCommand'.</span></code></pre>
-          <p class="lab-text"><strong>Where the duplicate comes from.</strong> The projection runs <code>FirstOrDefaultAsync</code>, then <code>InsertOneAsync</code> if nothing came back. Two runs 380 ms apart, reading before either has written, both insert.</p>
+          <p class="lab-text"><strong>Where the duplicate comes from.</strong> The projection runs <code>FirstOrDefaultAsync</code>, then <code>InsertOneAsync</code> if nothing came back. Two runs 380 ms apart both read before either one has written, so both insert.</p>
         </div>
       </section>
 
@@ -273,9 +277,10 @@
           <div class="heading">
             <p class="eyebrow">Bug 3 · Booking · event sourcing</p>
             <h2>Every booking<br> <em>after the first</em> fails.</h2>
-            <p>In one test session the first booking succeeds and publishes <code>BookingCreated</code> with the id <code>00000000-…</code>. Every later booking answers 500. The record's positional <code>Id</code> never sets anything, because <code>Entity&lt;Guid&gt;</code> already has an <code>Id</code> property, and the compiler says so on every build. The aggregate takes its id from this event, so every booking gets <code>Guid.Empty</code> and appends to the same event stream, where only the first append succeeds.</p>
-            <p>A failed booking also has side effects. The handler publishes <code>BookingCreated</code> and reserves the seat in Flight before it appends, so each 500 has already announced a booking and taken a seat.</p>
-            <p class="answer"><strong>Why the repo's tests missed it</strong>The repo's test books once per fresh EventStoreDB, with Flight and Passenger replaced by NSubstitute mocks. Its assertion, <code>response?.Id.Should().BeGreaterThanOrEqualTo(0)</code>, is on a <code>ulong</code>, so it can't fail. And it checks that some <code>BookingCreated</code> was published, not which id it carries.</p>
+            <p>In one test session the first booking succeeds and publishes <code>BookingCreated</code> with the id <code>00000000-…</code>. Every booking after it answers 500.</p>
+            <p>The record's positional <code>Id</code> never sets anything, because <code>Entity&lt;Guid&gt;</code> already has an <code>Id</code> property. And the compiler says so, on every build. The aggregate takes its id from this event, so every booking gets <code>Guid.Empty</code> and appends to the same event stream, where only the first append succeeds.</p>
+            <p>And a failed booking isn't free of side effects. The handler publishes <code>BookingCreated</code> and reserves the seat in Flight <em>before</em> it appends, so each 500 has already announced a booking and taken a seat.</p>
+            <p class="answer"><strong>Why the repo's tests missed it</strong>The repo's test books once per fresh EventStoreDB, with Flight and Passenger replaced by NSubstitute mocks. Its assertion, <code>response?.Id.Should().BeGreaterThanOrEqualTo(0)</code>, is on a <code>ulong</code>. It can't fail, ever. And it checks that some <code>BookingCreated</code> was published, not which id it carries.</p>
           </div>
           <div class="support">
             <h3>What made it visible</h3>
@@ -321,12 +326,13 @@ Expected version: None, Actual version: 0</span></code></pre>
           <div class="heading">
             <p class="eyebrow">Bug 4 · Identity · auth</p>
             <h2>A token Identity<br> <em>won’t take.</em></h2>
-            <p><code>POST /api/v1/identity/register-user</code> answers 401, even with a token Identity has just issued. The endpoint uses <code>.RequireAuthorization()</code> with the default scheme, which in Identity is ASP.NET Identity's cookie. Identity never registers JWT bearer authentication, and no endpoint issues the cookie, so no client can register a user. The repo's own <code>booking.rest</code> sample, which signs in and then registers a user with the bearer token, fails the same way.</p>
-            <p class="answer"><strong>Why the repo's tests missed it</strong>The repo's tests send the <code>RegisterNewUser</code> command straight to MediatR (<code>Fixture.SendAsync</code>), never over HTTP, and their test host swaps authentication for a fake JWT handler. The endpoint's authorization never ran.</p>
+            <p><code>POST /api/v1/identity/register-user</code> answers 401, even with a token Identity has just issued itself. The endpoint uses <code>.RequireAuthorization()</code> with the default scheme, which in Identity is ASP.NET Identity's cookie.</p>
+            <p>Identity never registers JWT bearer authentication, and no endpoint issues the cookie. So no client can register a user, period. Even the repo's own <code>booking.rest</code> sample, which signs in and then registers a user with the bearer token, fails the same way.</p>
+            <p class="answer"><strong>Why the repo's tests missed it</strong>The repo's tests send the <code>RegisterNewUser</code> command straight to MediatR (<code>Fixture.SendAsync</code>), never over HTTP, and their test host swaps authentication for a fake JWT handler. So the endpoint's authorization never ran, not even once.</p>
           </div>
           <div class="support">
             <h3>What made it visible</h3>
-            <p>The journeys go through the real Identity's HTTP API. Until the fix, the booking journeys published Identity's <code>UserCreated</code> themselves, and said so in a comment, so the rest could still be checked.</p>
+            <p>The journeys go through the real Identity's HTTP API. Until the fix, the booking journeys published Identity's <code>UserCreated</code> themselves (with a comment saying so), so the rest of the journey could still be checked.</p>
             <p class="links"><a href="https://github.com/bulatgrzegorz/booking-microservices/commit/ad0a496337735a4f7d71d0380c34fe6cf43a7cfe">The fix</a>: Identity adds Griffin's JWT bearer setup, and the endpoint takes the same scoped policy as every other service. · <a href="https://github.com/bulatgrzegorz/booking-microservices/blob/1182f4defd8c36704600c65a380b161e70bb018e/booking.rest#L39-L54">booking.rest</a></p>
           </div>
         </div>
@@ -372,16 +378,16 @@ Expected version: None, Actual version: 0</span></code></pre>
         <p class="eyebrow">Outside the journeys</p>
         <h2 id="also-heading">Also <em>seen.</em></h2>
         <ul class="also">
-          <li><strong>Committed signing keys.</strong> Identity's IdentityServer keys are in the repo (<code>Identity.Api/keys</code>), and they have expired. Every local run deletes them and writes a new one, so the working tree is dirty after each run.</li>
+          <li><strong>Committed signing keys.</strong> Identity's IdentityServer keys are in the repo (<code>Identity.Api/keys</code>), and they've already expired. So every local run deletes them and writes a new one, and the working tree is dirty after each run.</li>
           <li><strong>Tests that don't start on Apple silicon.</strong> The repo's integration tests use <code>eventstore/eventstore:24.10.5-bookworm-slim</code>, an amd64-only image. On an arm64 Mac it never reports healthy, and every test fails in its fixture.</li>
-          <li><strong>A typo that turns config off.</strong> Griffin binds <code>OTLPGrpcExporterEndpoint</code>, but each service's <code>appsettings.json</code> sets <code>OTLPGrpExporterEndpoint</code> for both of its OTLP exporters, so the defaults always apply.</li>
+          <li><strong>A typo that turns config off.</strong> Griffin binds <code>OTLPGrpcExporterEndpoint</code>, but each service's <code>appsettings.json</code> sets <code>OTLPGrpExporterEndpoint</code> for both of its OTLP exporters, so the defaults always apply. One missing letter, and nobody noticed 🫡</li>
           <li><strong>Fixed addresses.</strong> Every service validates tokens against <code>http://localhost:6005</code> from its appsettings, which works only while Identity sits on that port. The AppHost now hands each service Identity's real address.</li>
         </ul>
       </section>
 
       <section id="locally" class="run-local">
-        <div><p class="eyebrow">Run it yourself</p><h2>See the four traces.</h2><p>With the .NET 11 SDK and Docker or Podman running, check out the <code>functional-tests</code> branch of the fork and run the suite from the repository root. Check out an earlier commit to watch a bug happen.</p></div>
-        <div class="terminal"><code>dotnet run --project src/Services/Booking/tests/FunctionalTest/Functional.Test.csproj</code><p>Add <code>TESTS_API_HOST=Container</code> to run every service from its image. Traces are at <a href="http://localhost:18888">localhost:18888</a>. The changes are in <a href="https://github.com/bulatgrzegorz/booking-microservices/pull/1">pull request #1</a>.</p></div>
+        <div><p class="eyebrow">Run it yourself</p><h2>See the four traces.</h2><p>All you need is the .NET 11 SDK and Docker or Podman running. Check out the <code>functional-tests</code> branch of the fork and run the suite from the repository root. Want to watch a bug happen? Check out one of the earlier commits.</p></div>
+        <div class="terminal"><code>dotnet run --project src/Services/Booking/tests/FunctionalTest/Functional.Test.csproj</code><p>Add <code>TESTS_API_HOST=Container</code> to run every service from its image. Traces are waiting at <a href="http://localhost:18888">localhost:18888</a>, and all the changes are in <a href="https://github.com/bulatgrzegorz/booking-microservices/pull/1">pull request #1</a>.</p></div>
       </section>
     </div>
   </main>

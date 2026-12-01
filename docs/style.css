@@ -36,7 +36,7 @@ header, footer { border-block-end: 1px solid var(--rule); }
 .brand svg { width: 27px; color: var(--rust); }
 header nav { gap: 24px; font-size: .875rem; font-weight: 550; }
 .repo { padding: 7px 14px; border: 1px solid #acb4a8; border-radius: 4px; }
-.hero, .chapter { display: grid; grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr); gap: clamp(32px, 5.7vw, 86px); }
+.hero, .chapter, .context { display: grid; grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr); gap: clamp(32px, 5.7vw, 86px); }
 .hero { align-items: center; padding-block: clamp(44px, 5.3vw, 80px); }
 .eyebrow, .plate, .readout strong, h3 {
   font: 600 .79rem/1.4 var(--mono); letter-spacing: .075em; text-transform: uppercase;
@@ -46,6 +46,8 @@ h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -.06em; }
 h1 { margin: 19px 0 21px; font-size: clamp(4.4rem, 7.9vw, 7rem); line-height: .89; }
 h1 em, h2 em { color: var(--rust); font-weight: 400; }
 .lead, .heading > p:not(.eyebrow), .run-local h2 + p { max-width: 43ch; color: var(--muted); font-size: 1.075rem; line-height: 1.57; }
+.heading > p + p { margin-top: 14px; }
+.lead strong, .heading > p:not(.answer) strong { color: var(--ink); font-weight: 600; }
 .heading > .answer { margin-top: 18px; padding-left: 16px; border-left: 3px solid var(--teal); color: var(--ink); }
 .answer strong { display: block; margin-bottom: 4px; color: var(--teal); font: 600 .79rem/1.4 var(--mono); letter-spacing: .075em; text-transform: uppercase; }
 .primary, button {
@@ -356,6 +358,43 @@ footer span { font: 1.2rem var(--serif); }
 .seal svg { width: 14px; fill: none; stroke: white; stroke-width: 1.5; }
 .seal b { font-size: 1rem; }
 .seal span { color: var(--muted); }
+
+/* Kinds of test: steps on one rule, as in .seal; pills as in "What runs for real" (solid real, dashed mocked). */
+.spectrum { padding-block: clamp(8px, 2vw, 28px) clamp(44px, 5vw, 72px); }
+.kinds { margin-top: clamp(24px, 3vw, 36px); }
+.kinds-key { display: flex; gap: 6px; }
+.kinds-key i, .kind-parts li { padding: 2px 9px; border: 1px dashed var(--rust); border-radius: 99px; color: var(--rust); font: normal 400 .74rem var(--mono); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.kinds-key .real, .kind-parts .real { border: 1px solid var(--teal); background: var(--teal); color: white; }
+.kinds-body { padding: 0 4px 22px; }
+.kinds-family { height: 14px; margin: 30px calc(50% - 54px) 0 calc(25% + 14px); /* from the integration mark's left edge to the functional mark's right edge */ border: 1.5px solid #a1ada0; border-bottom: 0; text-align: center; }
+.kinds-family span { position: relative; top: -.75em; padding: 0 10px; background: var(--panel); color: var(--muted); font: 600 .72rem var(--mono); letter-spacing: .075em; text-transform: uppercase; white-space: nowrap; }
+.kinds-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.kinds-track > li { position: relative; display: grid; align-content: start; justify-items: start; gap: 8px; padding: 14px 14px 0; }
+.kinds-track > li::before { content: ''; position: absolute; top: 33px; left: 0; right: 0; border-top: 2px solid #a1ada0; }
+.kinds-track > li:first-child::before { left: 34px; }
+.kinds-track > li:last-child::before { right: auto; width: 34px; }
+.kind-mark { position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; border: 1.5px solid #a1ada0; border-radius: 50%; background: var(--paper); color: var(--muted); }
+.kind-mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.here .kind-mark { border-color: var(--rust); background: var(--rust); color: white; box-shadow: 0 0 0 6px rgb(165 73 36 / .16); }
+.kinds-track b { font-size: 1.05rem; font-weight: 650; }
+.kinds-track b i { margin-left: 6px; padding: 2px 7px; border-radius: 99px; background: #f6e3da; color: var(--rust); font: normal 600 .68rem var(--mono); letter-spacing: .06em; text-transform: uppercase; vertical-align: 2px; }
+.kinds-track p { color: var(--muted); font-size: .95rem; line-height: 1.5; }
+.kind-parts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; }
+
+/* Who carries the trace: test code at the ends, off-the-shelf instrumentation in between. */
+.context { align-items: start; padding-block: clamp(48px, 5.6vw, 84px); border-top: 1px solid var(--rule); scroll-margin-top: 16px; }
+.relay-hops { display: grid; margin: 0; padding: 10px 18px; list-style: none; }
+.relay-hops li { display: grid; grid-template-columns: 22px 104px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0 11px 12px; border-left: 3px solid var(--teal); line-height: 1.4; }
+.relay-hops li + li { border-top: 1px solid var(--rule); }
+.relay-hops .ours { border-left-color: var(--rust); }
+.relay-hops .ico { margin: 0; }
+.relay-hops .what { color: var(--muted); font-size: .92rem; }
+.relay-hops .who { padding: 3px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); font-size: .74rem; white-space: nowrap; }
+.relay .code { margin: 0 18px; }
+.relay .code .note { color: #a9bdb2; }
+.relay-key { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 14px 18px 16px; color: var(--muted); font-size: .85rem; }
+.relay-key span::before { content: ''; display: inline-block; width: 3px; height: 12px; margin-right: 8px; background: var(--teal); vertical-align: -1px; }
+.relay-key .ours::before { background: var(--rust); }
 /* The diagram is drawn about 1.2x on wide screens; phones scroll it at its native size, so they keep the larger text. */
 @media (min-width: 701px) {
   #trace-sequence .seq-label { font-size: 12px; }
@@ -365,10 +404,11 @@ footer span { font: 1.2rem var(--serif); }
   #trace-sequence .small-ink { font-size: 12px; }
 }
 @media (max-width: 800px) {
-  .hero, .chapter { gap: 24px; }
+  .hero, .chapter, .context { gap: 24px; }
   .hero { grid-template-columns: .8fr 1.2fr; }
   .shell { width: calc(100% - 40px); }
   .hero-steps li { font-size: .82rem; }
+  .kinds-family span { padding: 0 6px; letter-spacing: 0; }
 }
 @media (max-width: 700px) {
   .shell { width: calc(100% - 32px); }
@@ -377,7 +417,7 @@ footer span { font: 1.2rem var(--serif); }
   .brand { font-size: 1.18rem; gap: 5px; }
   .brand svg { width: 22px; }
   .repo { padding: 6px 10px; }
-  .hero, .chapter, .run-local { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .hero, .chapter, .context, .run-local { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .hero { padding-block: 34px 28px; }
   h1 { font-size: clamp(3.65rem, 11vw, 5.3rem); }
   h1 br { display: none; }
@@ -407,6 +447,21 @@ footer span { font: 1.2rem var(--serif); }
   .bb-box { min-height: 120px; }
   .seal { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 22px; }
   .seal li:nth-child(2n)::before { display: none; }
+  /* The steps stack: the rule runs down through the marks; the bracket's point is in the functional text. */
+  .kinds-body { padding: 4px 0 18px; }
+  .kinds-family { display: none; }
+  .kinds-track { grid-template-columns: minmax(0, 1fr); }
+  .kinds-track > li { grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; padding: 14px 12px 8px; }
+  .kinds-track > li > :not(.kind-mark) { grid-column: 2; }
+  .kind-mark { grid-row: 1 / span 3; }
+  .kinds-track > li::before { top: 0; bottom: 0; left: 31px; right: auto; border-top: 0; border-left: 2px solid #a1ada0; }
+  .kinds-track > li:first-child::before { top: 34px; left: 31px; }
+  .kinds-track > li:last-child::before { bottom: auto; width: auto; height: 34px; }
+  .relay-hops { padding-inline: 12px; }
+  .relay-hops li { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 10px; }
+  .relay-hops .what { grid-column: 2 / -1; grid-row: 2; }
+  .relay .code { margin-inline: 12px; }
+  .relay-key { padding-inline: 12px; }
   .editor pre { min-height: 0; }
   .trace-body { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; }
 }

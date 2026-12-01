@@ -22,13 +22,49 @@
       <div class="intro">
         <p class="eyebrow">Functional tests for .NET services</p>
         <h1>Follow one<br> <em>order.</em></h1>
-        <p class="lead">Tests that start the real system: PostgreSQL, Kafka and HTTP, from the same AppHost you run every day. Each test is one trace, from its request to its Kafka record.</p>
+        <p class="lead">What if your tests started the real thing? PostgreSQL, Kafka and HTTP, from the same AppHost you already run every day. And every test is one trace you can follow, from its request all the way to its Kafka record.</p>
         <a class="primary" href="#story">Start the walkthrough</a>
       </div>
       <figure class="hero-art">
         <div class="plate"><span>The order system</span><code>POST /api/orders</code></div>
         <img src="./system.svg" width="570" height="330" alt="The Orders API checks inventory over HTTP, inserts an order in PostgreSQL, then publishes OrderCreated to Kafka.">
         <figcaption><ol class="hero-steps"><li>Check stock</li><li>Insert row</li><li>Publish event</li></ol></figcaption>
+      </figure>
+    </section>
+    <section class="spectrum shell" id="spectrum" aria-labelledby="spectrum-heading">
+      <p class="eyebrow">Where functional tests sit</p>
+      <h2 id="spectrum-heading">Fewer mocks, <em>more of the real thing.</em></h2>
+      <figure class="order-lab kinds">
+        <div class="plate"><span>Kinds of test</span><span class="kinds-key"><i class="real">real</i><i>mocked</i></span></div>
+        <div class="kinds-body">
+          <p class="kinds-family" aria-hidden="true"><span>Both run your application</span></p>
+          <ol class="kinds-track">
+            <li>
+              <span class="kind-mark" aria-hidden="true"><svg viewBox="0 0 28 28"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M3 14h3m16 0h3M14 3v3m0 16v3" stroke-dasharray="2 2"/></svg></span>
+              <b>Unit tests</b>
+              <p>One class in isolation, and everything it talks to is mocked.</p>
+              <ul class="kind-parts"><li class="real"><span class="sr-only">Real: </span>one class</li><li><span class="sr-only">Mocked: </span>everything else</li></ul>
+            </li>
+            <li>
+              <span class="kind-mark" aria-hidden="true"><svg viewBox="0 0 28 28"><rect x="2" y="9" width="10" height="10" rx="2"/><rect x="16" y="9" width="10" height="10" rx="2" stroke-dasharray="2.5 2"/><path d="M12 14h4"/></svg></span>
+              <b>Integration tests</b>
+              <p>Anything that runs your application. Usually with a few of its parts swapped for mocks, though.</p>
+              <ul class="kind-parts"><li class="real"><span class="sr-only">Real: </span>your app</li><li><span class="sr-only">Mocked: </span>some of its parts</li></ul>
+            </li>
+            <li class="here">
+              <span class="kind-mark" aria-hidden="true"><svg viewBox="0 0 28 28"><rect x="2" y="10" width="8" height="8" rx="2"/><circle cx="22" cy="6" r="3.5"/><circle cx="22" cy="22" r="3.5"/><path d="M10 12.5l8.5-5M10 15.5l8.5 5M22 9.5v9"/></svg></span>
+              <b>Functional tests <i>this repo</i></b>
+              <p>Still integration tests, just taken to the extreme. Nothing inside your app is mocked, and the service is a black box.</p>
+              <ul class="kind-parts"><li class="real"><span class="sr-only">Real: </span>your app</li><li class="real">database</li><li class="real">broker</li><li><span class="sr-only">Mocked: </span>third parties</li></ul>
+            </li>
+            <li>
+              <span class="kind-mark" aria-hidden="true"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="11"/><path d="M3 14h22M14 3c-4.5 4-4.5 18 0 22m0-22c4.5 4 4.5 18 0 22"/></svg></span>
+              <b>End-to-end tests</b>
+              <p>Everything is real, third parties too, in a deployed environment.</p>
+              <ul class="kind-parts"><li class="real"><span class="sr-only">Real: </span>everything</li></ul>
+            </li>
+          </ol>
+        </div>
       </figure>
     </section>
     <section class="story shell" id="story" aria-labelledby="story-heading">
@@ -61,12 +97,12 @@
           <label class="check"><input type="checkbox" id="typing" checked>Typing animation</label>
         </div>
       </div>
-      <p class="story-source">The unit and integration tests show the typical shape of such tests and are not from this repository. The functional test is <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/OrderTests.cs">Tests/OrderTests.cs</a>.</p>
+      <p class="story-source">The unit and integration tests aren’t from this repo, they just show the usual shape of such tests. The functional one is the real <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/OrderTests.cs">Tests/OrderTests.cs</a>.</p>
     </section>
     <section class="essence shell" id="essence" aria-labelledby="essence-heading">
       <p class="eyebrow">The essence</p>
       <h2 id="essence-heading">Paint the world. <em>Watch it change.</em></h2>
-      <p class="lead">A functional test treats the service as a black box. It never opens it, mocks its classes or calls its internals. It paints the background the service lives in, sends one request, and checks how the outside world changed: what the API returned, what it saved, what it published.</p>
+      <p class="lead">A functional test treats your service as a black box. It doesn’t open it, doesn’t mock its classes, doesn’t call its internals. It just <strong>paints the background</strong> the service lives in, sends one request and checks how the outside world changed: what the API returned, what it saved and what it published.</p>
       <figure class="blackbox" id="blackbox">
         <div class="bb-side">
           <h3>Given · the background we paint</h3>
@@ -95,7 +131,7 @@
       <div class="essence-foot" id="seal-loop">
         <div class="creed">
           <p class="creed-line">Functional tests <em>are</em> your development tests.</p>
-          <p>Write the functional test, then the implementation. When it passes against real PostgreSQL, Kafka and HTTP, the feature works as specified, and no second suite has to prove it again. Change the inside freely: as long as the outside world changes the same way, the tests stay green.</p>
+          <p>Write the functional test first, then the implementation. Once it passes against real PostgreSQL, Kafka and HTTP, the feature works as specified, and there’s no second suite that has to prove it again. After that, the inside is yours to change. As long as the outside world changes the same way, the tests stay green.</p>
         </div>
         <div class="prod">
           <h3>Something broke on prod?</h3>
@@ -103,10 +139,36 @@
             <li class="msg" style="--i:0"><i aria-hidden="true">1</i><b>Reproduce</b><span>Paint the background prod had: the third-party answer, the data, the message.</span></li>
             <li class="msg red" style="--i:1"><i aria-hidden="true">✕</i><b>Prove</b><span>The new test fails for the same reason prod did.</span></li>
             <li class="msg green" style="--i:2"><i aria-hidden="true">✓</i><b>Fix</b><span>Change the code, any of it, until the test passes.</span></li>
-            <li class="msg sealed" style="--i:3"><i aria-hidden="true"><svg viewBox="0 0 12 12"><rect x="2" y="5.5" width="8" height="5.5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg></i><b>Seal</b><span>The test stays in the suite, so the bug can’t come back unnoticed.</span></li>
+            <li class="msg sealed" style="--i:3"><i aria-hidden="true"><svg viewBox="0 0 12 12"><rect x="2" y="5.5" width="8" height="5.5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg></i><b>Seal</b><span>The test stays in the suite, so this bug can’t sneak back in.</span></li>
           </ol>
         </div>
       </div>
+    </section>
+    <section class="context shell" id="context" aria-labelledby="context-heading">
+      <div class="heading">
+        <p class="eyebrow">The idea that makes it work</p>
+        <h2 id="context-heading">Context that<br> <em>travels by itself.</em></h2>
+        <p>When all the tests share one API, one WireMock and one Kafka topic, every call has to somehow say which test it belongs to. Sounds like a lot of plumbing? Good news is, <strong>it’s already there</strong>. The W3C <code>traceparent</code> header and the OpenTelemetry libraries the API already uses carry each test’s trace from system to system: into the API, out to WireMock, into the Kafka record and back to the test.</p>
+        <p class="answer"><strong>We only own the two ends</strong>TUnit starts a trace for each test, and the WireMock stubs and the Kafka consumer match on it. Everything in between is standard instrumentation. What’s important is that the API knows nothing about tests: no test code, no test IDs passed around. It just works.</p>
+        <p>This one idea is what makes both <a href="#parallel">parallel tests</a> and <a href="#traces">one trace per test</a> possible.</p>
+      </div>
+      <figure class="order-lab relay">
+        <div class="plate"><span>Who carries the trace</span><code>trace aa10</code></div>
+        <ol class="relay-hops">
+          <li class="ours"><span class="ico dash" aria-hidden="true">T</span><b>Test A</b><span class="what">starts trace aa10 and sends it with <code>POST /api/orders</code></span><code class="who">TUnit</code></li>
+          <li><span class="ico cs" aria-hidden="true">C#</span><b>Orders API</b><span class="what">continues the trace from the request header</span><code class="who">ASP.NET Core</code></li>
+          <li><span class="ico wm" aria-hidden="true">W</span><b>WireMock</b><span class="what">gets it on <code>GET /inventory</code>, so test A’s stub answers</span><code class="who">HttpClient</code></li>
+          <li><span class="ico pg" aria-hidden="true">PG</span><b>PostgreSQL</b><span class="what">the insert is a span in the same trace</span><code class="who">Npgsql</code></li>
+          <li><span class="ico kf" aria-hidden="true">K</span><b>Kafka</b><span class="what">the record header carries it</span><code class="who">Confluent.Kafka</code></li>
+          <li class="ours"><span class="ico dash" aria-hidden="true">T</span><b>Test A</b><span class="what">keeps only the record with its trace</span><code class="who">.NET propagator</code></li>
+        </ol>
+<pre class="code"><code><span class="note">// Api/Program.cs: that’s all the API does for it</span><span>tracing.AddAspNetCoreInstrumentation();
+tracing.AddHttpClientInstrumentation();
+tracing.AddConfluentKafkaInstrumentation();
+tracing.AddNpgsql();
+// plus the producer: ….BuildWithInstrumentation()</span></code></pre>
+        <figcaption class="relay-key"><span class="ours">Test code</span><span>Off-the-shelf instrumentation</span></figcaption>
+      </figure>
     </section>
     <noscript><p class="shell">Enable JavaScript to run the order, parallel-test and trace walkthroughs and switch environments.</p></noscript>
     <div class="chapternav"><nav class="shell" aria-label="Chapters">
@@ -118,12 +180,12 @@
           <div class="heading">
             <p class="eyebrow">Problem 1 · Mocks pretend</p>
             <h2>Where does the<br> <em>order stop?</em></h2>
-            <p>A test with mocked dependencies checks that your code made the calls, not that the calls work. Column limits, serializers and broker settings first meet your code after deployment.</p>
-            <p class="answer"><strong>Our answer</strong>Run the real PostgreSQL and Kafka. Fake only the third party you don’t own, over real HTTP with WireMock. Below, one 51-character SKU runs through both setups at once.</p>
+            <p>A test with mocked dependencies checks that your code <em>made</em> the calls, not that the calls actually work. Column limits, serializers, broker settings: your code meets all of them for the first time after deployment. Sound familiar?</p>
+            <p class="answer"><strong>The fix</strong>Run the real PostgreSQL and Kafka. Fake only the third party you don’t own, and even that one over real HTTP, with WireMock. Below, one 51-character SKU goes through both setups at once. Guess which one notices.</p>
           </div>
           <div class="support">
             <details><summary>Where the example comes from</summary>
-              <p><code>orders.sql</code> creates <code>sku VARCHAR(50)</code>. A real PostgreSQL rejects a 51-character SKU, and the API answers 500. A mocked repository accepts any string, so the mocked test passes. The suite itself covers an accepted order and a rejection for insufficient stock.</p>
+              <p><code>orders.sql</code> creates <code>sku VARCHAR(50)</code>. A real PostgreSQL rejects a 51-character SKU and the API answers 500. A mocked repository happily accepts any string, so the mocked test passes. This exact case isn’t in the suite, by the way: it covers an accepted order and a rejection for insufficient stock.</p>
               <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/OrderTests.cs">Read the order tests</a> · <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/AppHost/Database/orders.sql">Inspect the schema</a>
             </details>
           </div>
@@ -196,18 +258,18 @@
         <div class="chapter-copy">
           <div class="heading">
             <p class="eyebrow">Problem 2 · One service, many tests</p><h2>Whose event<br> <em>did we read?</em></h2>
-            <p>In production one service serves many requests at once. Test suites usually avoid that: they run one test at a time and clean up in between, because parallel tests read each other’s stubs and events.</p>
-            <p class="answer"><strong>Our answer</strong>Stitch everything to the test’s trace. Each test gets its own trace, and the API forwards its <code>traceparent</code> to WireMock and Kafka. Tests share one API, one WireMock and one topic, all at once.</p>
+            <p>In production one service handles many requests at once. Test suites usually stay away from that. They run one test at a time and clean up in between, because parallel tests step on each other’s toes: they read each other’s stubs and events.</p>
+            <p class="answer"><strong>The fix</strong>Stitch everything to the test’s trace. Each test gets its own one, and the API forwards its <code>traceparent</code> to WireMock and Kafka. So tests can share one API, one WireMock and one topic, all at the same time.</p>
           </div>
           <div class="support">
             <h3>What identifies the order?</h3>
             <dl class="evidence">
-              <div><dt>Body</dt><dd>Both records contain <code>sku-1</code> and <code>25</code>. Each test has its own consumer group, so both read B’s record first, and a body assertion passes for A too.</dd></div>
-              <div><dt>Header</dt><dd><code>traceparent</code> carries the originating test’s trace ID. Each consumer can skip records from other tests.</dd></div>
+              <div><dt>Body</dt><dd>Both records contain <code>sku-1</code> and <code>25</code>. Each test has its own consumer group, so both read B’s record first, and a body assertion passes for A too, on the wrong record.</dd></div>
+              <div><dt>Header</dt><dd><code>traceparent</code> carries the trace ID of the test that started it, so each consumer can skip records that belong to other tests.</dd></div>
               <div><dt>Stubs</dt><dd>WireMock matches every stub on the trace ID too, so two tests can stub the same URL with different stock and each gets its own answer.</dd></div>
             </dl>
             <details><summary>How the suite uses trace IDs</summary>
-              <p>TUnit starts a trace for each test. WireMock matches the trace ID on the inventory request. The Kafka consumer checks it again on the record before the test asserts the SKU and quantity. This example uses identical payloads and abbreviated IDs to make the collision visible. The suite generates a SKU per test.</p>
+              <p>TUnit starts a trace for each test. WireMock matches its trace ID on the inventory request, and the Kafka consumer checks it once more on the record, before the test asserts SKU and quantity. To be fair, the suite generates a SKU per test. The example uses identical payloads and short IDs only to make the collision visible.</p>
               <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/Clients/KafkaClient.cs">Read the consumer</a>
             </details>
           </div>
@@ -312,7 +374,7 @@
             </svg>
           </div>
           <figcaption class="order-caption">
-            <div class="readout"><strong>One trace ID, every hop</strong><p><code>ApiTracingHandler</code> sends test A’s <code>traceparent</code> with the request. The API’s OpenTelemetry instrumentation passes it on to WireMock and into the Kafka record’s headers, so the stub and the consumer both pick out test A. Npgsql records the insert as a span in the same trace; PostgreSQL itself never sees the header.</p></div>
+            <div class="readout"><strong>One trace ID, every hop</strong><p><code>ApiTracingHandler</code> sends test A’s <code>traceparent</code> with the request. From there the API’s OpenTelemetry instrumentation passes it on to WireMock and into the Kafka record’s headers, so both the stub and the consumer know it’s test A. Npgsql records the insert as a span in the same trace. PostgreSQL itself never sees the header, and doesn’t need to.</p></div>
             <div class="actions"><button id="seq-replay">↻ Replay</button></div>
           </figcaption>
         </figure>
@@ -321,19 +383,19 @@
         <div class="chapter-copy">
           <div class="heading"><p class="eyebrow">Problem 3 · A second source of truth</p>
             <h2>Who defines<br> <em>the system?</em></h2>
-            <p>Test setups grow their own docker-compose files and container code. That is a second description of the system, and it drifts from the one you run.</p>
-            <p class="answer"><strong>Our answer</strong><code>AppHost.cs</code> describes the system once. <code>aspire run</code> and <code>dotnet test</code> both start it, with the same <code>orders.sql</code> schema and Kafka topic. <code>ApiFixture</code> only overrides what differs in a test.</p>
+            <p>Test setups tend to grow their own docker-compose files and container code. That’s a <strong>second description</strong> of the same system. It starts out identical, then someone adds a table in only one of them, and from there it quietly drifts away from the one you run.</p>
+            <p class="answer"><strong>The fix</strong><code>AppHost.cs</code> describes the system once. Both <code>aspire run</code> and <code>dotnet test</code> start it, with the same <code>orders.sql</code> schema and the same Kafka topic. <code>ApiFixture</code> overrides only what differs in a test. It’s a diff, not a copy.</p>
           </div>
           <div class="support">
             <h3>Where the API runs</h3>
-            <p>A test session can host the API three ways. Only the <code>api</code> resource changes: PostgreSQL, Kafka, WireMock and the tests stay the same.</p>
+            <p>The same tests can run the API in three places. Only the <code>api</code> resource changes. PostgreSQL, Kafka, WireMock and the tests themselves stay exactly the same.</p>
             <dl class="evidence">
-              <div><dt>Aspire</dt><dd>The default. Its own process, started exactly as <code>aspire run</code> starts it: the same startup and configuration you run every day.</dd></div>
-              <div><dt>InProcess</dt><dd><code>WebApplicationFactory</code> hosts the API inside the test run. Set a breakpoint in the API and debug it together with the test.</dd></div>
-              <div><dt>Container</dt><dd>The AppHost publishes the API image and runs it on Aspire’s network. You test the artifact you ship, which makes it the CI choice.</dd></div>
+              <div><dt>Aspire</dt><dd>The default. The API runs as its own process, started exactly like <code>aspire run</code> starts it, with the same startup and configuration you use every day.</dd></div>
+              <div><dt>InProcess</dt><dd><code>WebApplicationFactory</code> hosts the API inside the test run. Put a breakpoint anywhere in the API and debug it together with the test. No Postman, no manual setup.</dd></div>
+              <div><dt>Container</dt><dd>The AppHost publishes the API image and runs it on Aspire’s network. You test exactly the artifact you ship, so that’s the one for CI.</dd></div>
             </dl>
             <details><summary>How to switch</summary>
-              <p>Set <code>ApiHost</code> in <code>Tests/appsettings.json</code>, or override it for one run: <code>TESTS_API_HOST=Container dotnet test</code>. No rebuild needed.</p>
+              <p>Set <code>ApiHost</code> in <code>Tests/appsettings.json</code>, or override it for a single run with <code>TESTS_API_HOST=Container dotnet test</code>. No rebuild needed.</p>
               <a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/Fixtures/ApiHosts.cs">Read the API hosts</a>
             </details>
           </div>
@@ -376,12 +438,12 @@
         <div class="chapter-copy">
           <div class="heading"><p class="eyebrow">Problem 4 · Opaque failures</p>
             <h2>Why did<br> <em>it fail?</em></h2>
-            <p>A red test says <code>expected 200, got 500</code>. The reason is in the logs of the API, the broker and the stub server, mixed with every other test’s.</p>
-            <p class="answer"><strong>Our answer</strong>Every test is one trace in the Aspire dashboard: its API calls with their bodies, then the stub, the SQL and the publish. The test has no tracing code.</p>
+            <p>A red test says <code>expected 200, got 500</code>. Thanks, very helpful. The actual reason is somewhere in the logs of the API, the broker and the stub server, mixed with the logs of every other test.</p>
+            <p class="answer"><strong>The fix</strong>Every test is one trace in the Aspire dashboard: its API calls with their bodies, then the stub, the SQL and the publish. And the test itself doesn’t have a single line of tracing code.</p>
           </div>
           <div class="support">
             <h3>What the dashboard keeps</h3>
-            <p>Traces stay between runs, because the dashboard container is reused. Request and response bodies of text and JSON calls are on the spans, cut at 16 KB; <code>TraceBodies: false</code> leaves them out.</p>
+            <p>The dashboard container is reused, so traces stay there between runs. Request and response bodies of text and JSON calls are on the spans too, cut at 16 KB. Don’t want them? <code>TraceBodies: false</code> leaves them out.</p>
             <p><a href="https://github.com/bulatgrzegorz/functional-tests/blob/main/Tests/OrderTests.cs">Read the full test</a></p>
           </div>
         </div>
@@ -406,8 +468,8 @@ var sku = IdGenerator.GetStringId();</span><span data-line="setup">await App.Inv
         </div>
       </section>
       <section id="locally" class="run-local">
-        <div><p class="eyebrow">Run locally</p><h2>See your own trace.</h2><p>With the .NET 11 SDK and Docker or Podman running, execute the suite from the repository root.</p></div>
-        <div class="terminal"><code>dotnet test Tests/Tests.csproj</code><p>Open <a href="http://localhost:18888">localhost:18888</a>, select <strong>Traces</strong> and open <code>Should_PublishKafkaMessage_When_OrderIsCreated</code> to inspect its HTTP, SQL and publish spans.</p></div>
+        <div><p class="eyebrow">Run locally</p><h2>See your own trace.</h2><p>All you need is the .NET 11 SDK and Docker or Podman running. Then run the suite from the repository root.</p></div>
+        <div class="terminal"><code>dotnet test Tests/Tests.csproj</code><p>Open <a href="http://localhost:18888">localhost:18888</a>, go to <strong>Traces</strong> and pick <code>Should_PublishKafkaMessage_When_OrderIsCreated</code>. Its HTTP, SQL and publish spans are all there. Have fun with it 🚀</p></div>
       </section>
     </div>
   </main>
